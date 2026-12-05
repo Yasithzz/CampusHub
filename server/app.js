@@ -1,0 +1,42 @@
+import express from "express";
+import { authOptional } from "./auth.js";
+import { connectDB } from "./db.js";
+import { asyncHandler, errorHandler } from "./errors.js";
+import authRoutes from "./routes/auth.js";
+import meRoutes from "./routes/me.js";
+import clubRoutes from "./routes/clubs.js";
+import eventRoutes from "./routes/events.js";
+import adminRoutes from "./routes/admin.js";
+
+const app = express();
+app.disable("x-powered-by");
+app.use(express.json({ limit: "100kb" }));
+
+// On Vercel the request is rewritten to /api; make sure routes always see the /api prefix.
+app.use((req, res, next) => {
+  if (!req.url.startsWith("/api")) {
+    req.url = `/api${req.url === "/" ? "" : req.url}`;
+  }
+  next();
+});
+
+app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+
+app.use(
+  asyncHandler(async (req, res, next) => {
+    await connectDB();
+    next();
+  })
+);
+app.use(authOptional);
+
+app.use("/api/auth", authRoutes);
+app.use("/api/me", meRoutes);
+app.use("/api/clubs", clubRoutes);
+app.use("/api/events", eventRoutes);
+app.use("/api/admin", adminRoutes);
+
+app.use("/api", (req, res) => res.status(404).json({ message: "Not found" }));
+app.use(errorHandler);
+
+export default app;
