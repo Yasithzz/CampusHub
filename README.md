@@ -1,6 +1,6 @@
 # CampusHub
 
-https://campus-3q82v7g5v-yasitha-subasingha.vercel.app/
+https://campus-hub-self-three.vercel.app
 
 A full-stack platform where university students discover campus events, join clubs and register for events, and where club admins create and manage them.
 
