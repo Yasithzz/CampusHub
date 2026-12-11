@@ -1,5 +1,6 @@
 # CampusHub
 
+https://campus-3q82v7g5v-yasitha-subasingha.vercel.app/
 A full-stack platform where university students discover campus events, join clubs and register for events, and where club admins create and manage them.
 
 **Stack:** React (Vite) · Node.js + Express · MongoDB Atlas (Mongoose) · JWT auth · deployed on Vercel
