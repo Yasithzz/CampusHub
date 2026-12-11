@@ -39,6 +39,8 @@ export default function Manage() {
       const club = await api.post("/clubs", clubForm);
       setClubForm({ name: "", description: "" });
       setSelected(String(club.id));
+      setForm(emptyEvent);
+      setAttendees(null);
       reloadClubs();
       report(`Club "${club.name}" created.`);
     } catch (err) {
@@ -75,6 +77,7 @@ export default function Manage() {
       await api.del(`/events/${event.id}`);
       report("Event deleted.");
       if (attendees?.event.id === event.id) setAttendees(null);
+      if (form.id === event.id) setForm(emptyEvent);
       reloadEvents();
     } catch (err) {
       setNotice("");

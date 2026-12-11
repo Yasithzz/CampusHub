@@ -104,7 +104,11 @@ export default function Events() {
 
       {events === null && !error && <p className="empty">Loading events…</p>}
       {events && visible.length === 0 && (
-        <p className="empty">No events match. Try a different search or club.</p>
+        <p className="empty">
+          {search || clubId
+            ? "No events match. Try a different search or club."
+            : "No upcoming events yet. Check back soon."}
+        </p>
       )}
 
       <div className="agenda">

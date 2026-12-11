@@ -33,20 +33,14 @@ Requirements: Node.js 20+ and a MongoDB connection string (a free Atlas cluster,
 
 ```bash
 npm install
-cp .env.example .env      # then edit .env (MONGODB_URI and JWT_SECRET)
-npm run seed              # creates the super admin + demo data (only if the database is empty)
+cp .env.example .env      # then edit .env (database, JWT secret and first admin)
+npm run seed              # creates the first super admin (only if there are no users yet)
 npm run dev               # API on http://localhost:8080, web app on http://localhost:5173
 ```
 
 Open http://localhost:5173.
 
-Demo accounts created by `npm run seed` (skip demo data with `npm run seed -- --no-demo`):
-
-| Role        | Email                  | Password      |
-|-------------|------------------------|---------------|
-| Super admin | value of `ADMIN_EMAIL` | value of `ADMIN_PASSWORD` (defaults to admin@campushub.lk / ChangeMe@123) |
-| Club admin  | clubadmin@campushub.lk | Club@123      |
-| Student     | student@campushub.lk   | Student@123   |
+`npm run seed` needs `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`; there are no default credentials. Everyone else signs up in the app, and the super admin promotes club admins on the **Users** page.
 
 Other commands: `npm run lint`, `npm run build`, `npm test`.
 
@@ -67,11 +61,10 @@ Other commands: `npm run lint`, `npm run build`, `npm test`.
    ```
 
 ### 2. Create the first admin account (one time, from your computer)
-Put the Atlas string in your local `.env` as `MONGODB_URI`, choose `ADMIN_EMAIL` / `ADMIN_PASSWORD`, then run:
+Put the Atlas string in your local `.env` as `MONGODB_URI`, set your own `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`, then run:
 ```bash
 npm run seed
 ```
-(Use `npm run seed -- --no-demo` if you do not want demo clubs and events.)
 
 ### 3. Push the code to GitHub
 Create an empty repository on GitHub, then:

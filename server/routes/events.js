@@ -77,8 +77,13 @@ router.put(
       throw new HttpError(400, "Seats cannot be lower than the number of people already registered");
     }
 
-    event.set({ ...data, club: targetClub._id, seatsLeft: data.capacity - registered });
-    await event.save();
+    // Shift seatsLeft atomically, so registrations made while this runs are not overwritten.
+    const change = data.capacity - event.capacity;
+    const updated = await Event.findOneAndUpdate(
+      { _id: event._id, capacity: event.capacity, seatsLeft: { $gte: -change } },
+      { $set: { ...data, club: targetClub._id }, $inc: { seatsLeft: change } }
+    );
+    if (!updated) throw new HttpError(409, "This event just changed. Please try again");
     res.json(eventDto(await withClub(event._id)));
   })
 );
