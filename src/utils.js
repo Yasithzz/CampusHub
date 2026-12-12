@@ -12,3 +12,11 @@ export const toInputValue = (iso) => {
 
 export const roleLabel = (role) =>
   ({ STUDENT: "Student", CLUB_ADMIN: "Club admin", SUPER_ADMIN: "Super admin" })[role] || role;
+
+export const initials = (name = "") =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join("");

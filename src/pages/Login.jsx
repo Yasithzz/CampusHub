@@ -28,7 +28,8 @@ export default function Login() {
 
   return (
     <div className="auth-card">
-      <h1>Log in</h1>
+      <h1>Welcome back</h1>
+      <p className="auth-sub">Log in to register for events and join clubs.</p>
       <form onSubmit={submit}>
         <label className="field">
           <span>Email</span>
@@ -39,11 +40,11 @@ export default function Login() {
           <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         <Notice>{error}</Notice>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
+        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
           {busy ? "Logging in…" : "Log in"}
         </button>
       </form>
-      <p className="muted">
+      <p className="auth-switch">
         New here? <Link to="/register">Create an account</Link>
       </p>
     </div>

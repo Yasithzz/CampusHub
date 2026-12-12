@@ -1,5 +1,6 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth-context";
+import Logo from "./Logo";
 
 const linkClass = ({ isActive }) => (isActive ? "nav-link active" : "nav-link");
 
@@ -17,6 +18,7 @@ export default function Navbar() {
     <header className="topbar">
       <div className="topbar-inner">
         <Link to="/" className="wordmark">
+          <Logo />
           CampusHub
         </Link>
 

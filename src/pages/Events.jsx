@@ -52,7 +52,10 @@ export default function Events() {
 
   return (
     <>
-      <h1>Events</h1>
+      <header className="page-head">
+        <h1>Events</h1>
+        <p className="lead">Talks, workshops and get-togethers run by student clubs.</p>
+      </header>
 
       <form
         className="filters"
@@ -94,10 +97,17 @@ export default function Events() {
         </button>
       </form>
 
-      <label className="check">
-        <input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} />
-        Show past events
-      </label>
+      <div className="list-bar">
+        <label className="check">
+          <input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} />
+          Show past events
+        </label>
+        {events && visible.length > 0 && (
+          <p className="result-count" role="status">
+            {visible.length} {visible.length === 1 ? "event" : "events"}
+          </p>
+        )}
+      </div>
 
       <Notice>{error}</Notice>
       <Notice type="success">{notice}</Notice>

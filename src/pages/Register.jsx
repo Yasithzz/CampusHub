@@ -29,6 +29,7 @@ export default function Register() {
   return (
     <div className="auth-card">
       <h1>Create your account</h1>
+      <p className="auth-sub">Free for every student. Register for events and join clubs in one place.</p>
       <form onSubmit={submit}>
         <label className="field">
           <span>Full name</span>
@@ -43,11 +44,11 @@ export default function Register() {
           <input type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         <Notice>{error}</Notice>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
+        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
           {busy ? "Creating account…" : "Create account"}
         </button>
       </form>
-      <p className="muted">
+      <p className="auth-switch">
         Already have an account? <Link to="/login">Log in</Link>
       </p>
     </div>
