@@ -15,6 +15,7 @@ import EventDetail from "./pages/EventDetail";
 import ClubDetail from "./pages/ClubDetail";
 import EventRegistrations from "./pages/EventRegistrations";
 import Settings from "./pages/Settings";
+import Rankings from "./pages/Rankings";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="/events" element={<Events />} />
           <Route path="/events/:id" element={<EventDetail />} />
           <Route path="/clubs" element={<Clubs />} />
+          <Route path="/clubs/rankings" element={<Rankings />} />
           <Route path="/clubs/:id" element={<ClubDetail />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />

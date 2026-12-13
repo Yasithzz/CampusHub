@@ -22,6 +22,8 @@ const eventSchema = new mongoose.Schema(
     seatsLeft: { type: Number, required: true, min: 0 },
     // Registration closes at this time (older events without it close when they start).
     registrationDeadline: { type: Date },
+    // Shown in the Spotlight on the home page. A club can feature one event at a time.
+    featured: { type: Boolean, default: false },
     image: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
     fields: [fieldSchema],
     club: { type: mongoose.Schema.Types.ObjectId, ref: "Club", required: true },

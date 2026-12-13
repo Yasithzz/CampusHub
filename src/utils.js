@@ -30,4 +30,10 @@ export const formatShort = (iso) =>
   new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export const canManageClub = (user, club) =>
-  Boolean(user && club && (user.role === "SUPER_ADMIN" || (user.role === "CLUB_ADMIN" && club.adminId === user.id)));
+  Boolean(user && club && (user.role === "SUPER_ADMIN" || (club.adminIds ?? []).includes(user.id)));
+
+/** "Amaya", "Amaya and Ravi", "Amaya, Ravi and Nuwan" */
+export const namesList = (people = []) => {
+  const names = people.map((p) => p.name);
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+};

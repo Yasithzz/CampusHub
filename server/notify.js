@@ -14,6 +14,7 @@ const PREFERENCE_OF = {
   reminder: "reminders",
   event_full: "clubActivity",
   club_created: "clubActivity",
+  // club_admin (being made or removed as a club admin) is always sent.
 };
 
 export const NOTIFICATION_SETTINGS = ["newEvents", "eventUpdates", "registrations", "reminders", "clubActivity"];

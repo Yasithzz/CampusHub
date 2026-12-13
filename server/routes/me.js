@@ -185,7 +185,7 @@ router.get(
   "/clubs",
   requireAuth,
   asyncHandler(async (req, res) => {
-    const clubs = await Club.find({ members: req.user._id }, { gallery: 0 }).sort({ name: 1 }).populate("admin", "name").lean();
+    const clubs = await Club.find({ members: req.user._id }, { gallery: 0 }).sort({ name: 1 }).populate("admins", "name").lean();
     res.json(clubs.map((c) => clubDto(c, req.user)));
   })
 );
@@ -194,8 +194,8 @@ router.get(
   "/managed/clubs",
   requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
-    const filter = req.user.role === "SUPER_ADMIN" ? {} : { admin: req.user._id };
-    const clubs = await Club.find(filter, { gallery: 0 }).sort({ name: 1 }).populate("admin", "name").lean();
+    const filter = req.user.role === "SUPER_ADMIN" ? {} : { admins: req.user._id };
+    const clubs = await Club.find(filter, { gallery: 0 }).sort({ name: 1 }).populate("admins", "name").lean();
     res.json(clubs.map((c) => clubDto(c, req.user)));
   })
 );
@@ -205,7 +205,7 @@ router.get(
   requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     if (!isObjectId(req.params.id)) throw new HttpError(404, "Event not found");
-    const event = await Event.findById(req.params.id).populate("club", "name admin").lean();
+    const event = await Event.findById(req.params.id).populate("club", "name admins").lean();
     if (!event) throw new HttpError(404, "Event not found");
     assertCanManage(req.user, event.club);
 

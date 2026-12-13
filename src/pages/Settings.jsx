@@ -162,7 +162,7 @@ const CHOICES = [
   {
     key: "clubActivity",
     label: "Club activity",
-    hint: "When one of your events is full, or a club admin creates a new club.",
+    hint: "When an event you run is full.",
     admins: true,
   },
 ];

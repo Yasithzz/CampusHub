@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api";
+import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
-import { isPast } from "../utils";
+import { formatShort, isPast } from "../utils";
 import EventRow from "../components/EventRow";
 import ClubCard from "../components/ClubCard";
 import Notice from "../components/Notice";
@@ -19,12 +19,21 @@ export default function Home() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([api.get("/events"), api.get("/clubs")])
-      .then(([events, clubs]) => {
+    Promise.all([
+      api.get("/events"),
+      api.get("/clubs"),
+      api.get("/events?featured=1"),
+      api.get("/clubs/rankings?period=month").catch(() => null),
+    ])
+      .then(([events, clubs, spotlight, rankings]) => {
         const upcoming = events.filter((e) => !isPast(e.eventDate));
         const seats = upcoming.reduce((sum, e) => sum + Math.max(e.capacity - e.registeredCount, 0), 0);
-        const topClubs = [...clubs].sort((a, b) => b.memberCount - a.memberCount).slice(0, 3);
-        setData({ upcoming, clubs, topClubs, seats });
+        const byId = new Map(clubs.map((c) => [c.id, c]));
+        const topClubs = (rankings?.list ?? [])
+          .slice(0, 3)
+          .filter((r) => byId.has(r.club.id))
+          .map((r) => ({ ...byId.get(r.club.id), rank: r.rank, points: r.points }));
+        setData({ upcoming, clubs, topClubs, seats, spotlight });
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -91,6 +100,40 @@ export default function Home() {
         </section>
       )}
 
+      {data?.spotlight.length > 0 && (
+        <section className="section spotlight" aria-labelledby="spotlight">
+          <div className="section-head">
+            <h2 id="spotlight" className="section-title">
+              ★ Spotlight
+            </h2>
+            <span className="muted">Events the clubs are most excited about</span>
+          </div>
+          <div className="spotlight-list">
+            {data.spotlight.map((event) => (
+              <Link key={event.id} to={`/events/${event.id}`} className="spot-card">
+                <span className="spot-media">
+                  {event.imageId ? <img src={imageUrl(event.imageId)} alt="" loading="lazy" /> : <span className="hero-fallback" />}
+                </span>
+                <span className="spot-body">
+                  <span className="spot-club">{event.clubName}</span>
+                  <span className="spot-title">{event.title}</span>
+                  <span className="spot-meta">
+                    {formatShort(event.eventDate)} · {event.venue}
+                  </span>
+                  <span className="spot-seats">
+                    {Math.max(event.capacity - event.registeredCount, 0) === 0
+                      ? "Full"
+                      : event.registrationOpen
+                        ? `${Math.max(event.capacity - event.registeredCount, 0)} seats left`
+                        : "Registration closed"}
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="section" aria-labelledby="coming-up">
         <div className="section-head">
           <h2 id="coming-up" className="section-title">
@@ -118,15 +161,18 @@ export default function Home() {
         <section className="section" aria-labelledby="clubs-preview">
           <div className="section-head">
             <h2 id="clubs-preview" className="section-title">
-              Popular clubs
+              Top clubs this month
             </h2>
-            <Link to="/clubs" className="section-link">
-              See all clubs →
+            <Link to="/clubs/rankings" className="section-link">
+              See the rankings →
             </Link>
           </div>
           <div className="club-list">
             {data.topClubs.map((club) => (
               <ClubCard key={club.id} club={club}>
+                <span className="rank-pill">
+                  {["🥇", "🥈", "🥉"][club.rank - 1] ?? `#${club.rank}`} {club.points} pts
+                </span>
                 <Link to={`/clubs/${club.id}`} className="btn btn-ghost btn-small">
                   View club
                 </Link>

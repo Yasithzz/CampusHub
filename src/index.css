@@ -209,6 +209,91 @@ a { color: var(--brand-dark); }
 .toast-close:hover { color: var(--ink); }
 @keyframes toast-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 
+/* ---------- promotion: share, spotlight, rankings ---------- */
+.share { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.share-label { margin: 1.1rem 0 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line); font-weight: 600; font-size: 0.92rem; }
+.rank-link { color: var(--brand-dark); font-weight: 600; }
+.badge-featured { background: #fff4d6; color: #8a5a00; }
+.btn-feature { background: var(--surface); color: #8a5a00; border-color: #f0d48a; }
+.btn-feature:hover { border-color: #c99a1d; }
+.btn-feature.on { background: #fff4d6; border-color: #e0b84a; }
+.badge-award { background: #fff4d6; color: #8a5a00; margin-left: 0.4rem; }
+.rank-pill { font-weight: 700; font-size: 0.9rem; color: var(--ink); margin-right: auto; }
+
+.spotlight-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.25rem; }
+.spot-card {
+  display: grid; grid-template-rows: auto 1fr; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-lg); overflow: hidden; text-decoration: none; color: var(--ink); box-shadow: var(--shadow);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.spot-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.spot-media { display: block; aspect-ratio: 16 / 9; background: var(--brand-tint); }
+.spot-media img, .spot-media .hero-fallback { width: 100%; height: 100%; object-fit: cover; display: block; }
+.spot-body { display: grid; gap: 0.3rem; padding: 1rem 1.1rem 1.15rem; }
+.spot-club { color: var(--brand-dark); font-weight: 700; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.spot-title { font-family: var(--font-head); font-weight: 700; font-size: 1.2rem; line-height: 1.25; }
+.spot-meta, .spot-seats { color: var(--muted); font-size: 0.92rem; }
+.spot-seats { font-weight: 600; color: var(--brand-dark); }
+
+.podium {
+  list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 1rem; align-items: end;
+}
+.podium-of-2 { grid-template-columns: repeat(2, 1fr); max-width: 720px; margin-inline: auto; }
+.podium-of-1 { grid-template-columns: minmax(0, 360px); justify-content: center; }
+.podium-1 { order: 2; }
+.podium-2 { order: 1; }
+.podium-3 { order: 3; }
+.podium-card {
+  display: grid; justify-items: center; gap: 0.3rem; text-align: center; text-decoration: none; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.2rem 1rem 1.1rem;
+  box-shadow: var(--shadow); position: relative;
+}
+.podium-1 .podium-card { padding-top: 1.8rem; padding-bottom: 1.6rem; border-color: #e0b84a; box-shadow: 0 0 0 3px #fff4d6, var(--shadow); }
+.podium-card:hover { border-color: var(--brand); }
+.podium-cover {
+  width: 72px; height: 72px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: var(--brand-tint); color: var(--brand-dark); font-weight: 800; font-size: 1.3rem;
+}
+.podium-1 .podium-cover { width: 92px; height: 92px; }
+.podium-cover img { width: 100%; height: 100%; object-fit: cover; }
+.podium-medal { font-size: 1.8rem; line-height: 1; margin-top: -0.9rem; }
+.podium-name { font-family: var(--font-head); font-weight: 700; font-size: 1.1rem; }
+.podium-points { color: var(--muted); }
+.podium-points strong { color: var(--ink); font-size: 1.25rem; }
+.rank-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rank-place { font-size: 1.15rem; font-weight: 700; width: 4rem; }
+.rank-club { font-weight: 600; }
+.rank-points { font-weight: 800; color: var(--brand-dark); }
+.how-points { margin-top: 2rem; }
+.points-list { margin: 0 0 0.75rem; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+.points-list strong { color: var(--brand-dark); }
+
+/* ---------- club admins ---------- */
+.people { list-style: none; margin: 0.75rem 0 1rem; padding: 0; }
+.people li { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; }
+.people li + li { border-top: 1px solid var(--line); }
+.people-name { display: grid; flex: 1; font-weight: 600; min-width: 0; }
+.people-name small { color: var(--muted); font-weight: 400; font-size: 0.86rem; overflow-wrap: anywhere; }
+.people-name .badge { justify-self: start; margin-top: 0.15rem; }
+.admin-search { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.admin-search .field { margin-bottom: 0.25rem; }
+.empty-state .muted { margin: 0; }
+.club-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.club-chip {
+  display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.15rem 0.2rem 0.15rem 0.6rem;
+  border-radius: 999px; background: var(--brand-tint); font-size: 0.88rem; font-weight: 600;
+}
+.club-chip a { color: var(--brand-dark); text-decoration: none; }
+.club-chip a:hover { text-decoration: underline; }
+.club-chip button {
+  border: 0; background: none; color: var(--brand-dark); cursor: pointer; font-size: 1rem; line-height: 1;
+  width: 22px; height: 22px; border-radius: 50%;
+}
+.club-chip button:hover { background: rgb(8 83 77 / 0.12); }
+select.role-select { width: 9.5rem; }
+select.add-club { width: auto; padding: 0.25rem 0.5rem; font-size: 0.88rem; }
+
 /* ---------- settings ---------- */
 .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
 .settings-grid .panel { margin: 0 0 1.5rem; }
@@ -840,6 +925,8 @@ a.detail-kicker:hover { text-decoration: underline; }
   /* Full width under the top bar (the bar's blur makes it the frame for fixed children). */
   .bell-panel { position: fixed; left: 0.75rem; right: 0.75rem; top: calc(100% - 0.4rem); width: auto; }
   .toast { right: 1rem; bottom: 1rem; }
+  .podium { grid-template-columns: 1fr; }
+  .podium-1, .podium-2, .podium-3 { order: 0; }
   .hero-actions .btn, .cta-actions .btn { flex: 1 1 auto; }
   .filters .field { min-width: 100%; }
   .filters .btn { width: 100%; }

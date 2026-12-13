@@ -27,9 +27,14 @@ export default function Clubs() {
 
   return (
     <>
-      <header className="page-head">
-        <h1>Clubs</h1>
-        <p className="lead">Find your people. Join a club to stay close to the events it runs.</p>
+      <header className="page-head page-head-row">
+        <div>
+          <h1>Clubs</h1>
+          <p className="lead">Find your people. Join a club to stay close to the events it runs.</p>
+        </div>
+        <Link to="/clubs/rankings" className="btn btn-ghost">
+          🏆 Club rankings
+        </Link>
       </header>
       <Notice>{error}</Notice>
       {clubs === null && !error && <p className="empty">Loading clubs…</p>}

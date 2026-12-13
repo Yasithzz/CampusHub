@@ -38,8 +38,8 @@ export const clubDto = (club, currentUser) => ({
   description: club.description || "",
   contactEmail: club.contactEmail || "",
   coverImageId: idOrNull(club.coverImage),
-  adminId: idOf(club.admin),
-  adminName: club.admin?.name ?? "",
+  adminIds: (club.admins ?? []).map(idOf),
+  admins: (club.admins ?? []).filter((a) => a?.name).map((a) => ({ id: idOf(a), name: a.name })),
   memberCount: club.members.length,
   member: Boolean(currentUser) && club.members.some((m) => String(m) === String(currentUser._id)),
 });
@@ -69,6 +69,7 @@ export const eventDto = (event) => ({
   registrationDeadline: iso(registrationDeadlineOf(event)),
   registrationOpen: isRegistrationOpen(event),
   imageId: idOrNull(event.image),
+  featured: Boolean(event.featured),
   fields: (event.fields ?? []).map(fieldDto),
   clubId: idOf(event.club),
   clubName: event.club?.name ?? "",

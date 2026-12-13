@@ -6,7 +6,7 @@ import Registration from "../models/Registration.js";
 import User from "../models/User.js";
 import { assertCanManage, requireAuth, requireRole } from "../auth.js";
 import { HttpError, asyncHandler } from "../errors.js";
-import { answersSchema, eventSchema, isObjectId, parse, registrationWindowSchema } from "../validate.js";
+import { answersSchema, eventSchema, featureSchema, isObjectId, parse, registrationWindowSchema } from "../validate.js";
 import { eventDto, registrationDeadlineOf } from "../serialize.js";
 import { assertImage, deleteImages } from "../images.js";
 import { findClubOr404 } from "./clubs.js";
@@ -74,6 +74,11 @@ router.get(
       const clubId = String(req.query.clubId);
       if (!isObjectId(clubId)) return res.json([]);
       filter.club = clubId;
+    }
+    // The Spotlight on the home page: featured events that have not started yet.
+    if (req.query.featured === "1") {
+      filter.featured = true;
+      filter.eventDate = { $gt: new Date() };
     }
     const q = String(req.query.q ?? "").trim();
     if (q) {
@@ -218,6 +223,23 @@ router.put(
   })
 );
 
+// Feature an event in the home page Spotlight. Each club can feature one event at a time.
+router.put(
+  "/:id/feature",
+  requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    const event = await findEventOr404(req.params.id);
+    assertCanManage(req.user, await findClubOr404(String(event.club)));
+    const { featured } = parse(featureSchema, req.body);
+    if (featured) {
+      if (event.eventDate.getTime() <= Date.now()) throw new HttpError(400, "Only upcoming events can be featured");
+      await Event.updateMany({ club: event.club, featured: true, _id: { $ne: event._id } }, { $set: { featured: false } });
+    }
+    await Event.updateOne({ _id: event._id }, { $set: { featured } });
+    res.json(eventDto(await withClub(event._id)));
+  })
+);
+
 router.delete(
   "/:id",
   requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
@@ -293,8 +315,8 @@ router.post(
       link: `/events/${event._id}`,
     });
     if (taken.seatsLeft === 1) {
-      const club = await Club.findById(event.club, { admin: 1 }).lean();
-      await notifySafely([club?.admin], {
+      const club = await Club.findById(event.club, { admins: 1 }).lean();
+      await notifySafely(club?.admins ?? [], {
         type: "event_full",
         title: `${event.title} is full`,
         body: `All ${event.capacity} places are taken. You can raise the maximum registrations if you have room.`,

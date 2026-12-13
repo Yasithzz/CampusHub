@@ -34,6 +34,7 @@ export default function EventRow({ event, children }) {
           <h3>
             <Link to={link}>{event.title}</Link>
           </h3>
+          {event.featured && !past && <span className="badge badge-featured">★ Featured</span>}
           {status && <span className={`badge badge-${status.tone}`}>{status.label}</span>}
         </div>
         <p className="event-meta">

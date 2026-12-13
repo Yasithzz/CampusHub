@@ -45,11 +45,13 @@ export const requireRole =
     return next();
   };
 
-/** Super admins manage everything; club admins only manage their own clubs. */
+/** True when the user is one of the club's admins. */
+export const isClubAdmin = (user, club) =>
+  Boolean(user) && (club.admins ?? []).some((a) => String(a?._id ?? a) === String(user._id));
+
+/** Super admins manage everything; club admins only the clubs they were made admins of. */
 export function assertCanManage(user, club) {
-  const isSuperAdmin = user.role === "SUPER_ADMIN";
-  const isOwner = user.role === "CLUB_ADMIN" && String(club.admin) === String(user._id);
-  if (!isSuperAdmin && !isOwner) {
+  if (user.role !== "SUPER_ADMIN" && !isClubAdmin(user, club)) {
     throw new HttpError(403, "You can only manage your own club");
   }
 }

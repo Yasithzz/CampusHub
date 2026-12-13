@@ -6,14 +6,19 @@ import Notice from "../components/Notice";
 import ClubForm from "./manage/ClubForm";
 import ManageEvents from "./manage/ManageEvents";
 import GalleryManager from "./manage/GalleryManager";
+import ClubAdmins from "./manage/ClubAdmins";
+import { useAuth } from "../auth-context";
 
 const TABS = [
   ["events", "Events"],
   ["profile", "Club details"],
   ["gallery", "Gallery"],
+  ["admins", "Admins"],
 ];
 
 export default function Manage() {
+  const { user } = useAuth();
+  const isSuper = user.role === "SUPER_ADMIN";
   const [params, setParams] = useSearchParams();
   const loadClubs = useCallback(() => api.get("/me/managed/clubs"), []);
   const { data: clubs, error: clubsError, reload: reloadClubs } = useLoad(loadClubs);
@@ -36,8 +41,8 @@ export default function Manage() {
     const created = await api.post("/clubs", values);
     setCreating(false);
     reloadClubs();
-    go({ club: created.id, tab: "events" });
-    notify(`Club "${created.name}" created. Now add its first event.`);
+    go({ club: created.id, tab: "admins" });
+    notify(`Club "${created.name}" created. Now choose who will run it.`);
   };
 
   const saveClub = async (values) => {
@@ -50,10 +55,14 @@ export default function Manage() {
     <>
       <header className="page-head page-head-row">
         <div>
-          <h1>Manage clubs</h1>
-          <p className="lead">Create events, decide what to ask students, and keep your club page up to date.</p>
+          <h1>{isSuper ? "Manage clubs" : clubs?.length === 1 ? "Manage your club" : "Manage your clubs"}</h1>
+          <p className="lead">
+            {isSuper
+              ? "Create clubs, choose their admins, and help with anything a club needs."
+              : "Add events, decide what to ask students, and keep your club page and gallery up to date."}
+          </p>
         </div>
-        {clubs?.length > 0 && !creating && (
+        {isSuper && clubs?.length > 0 && !creating && (
           <button type="button" className="btn btn-ghost" onClick={() => setCreating(true)}>
             + New club
           </button>
@@ -64,7 +73,17 @@ export default function Manage() {
       <Notice type={notice.type}>{notice.text}</Notice>
       {clubs === null && !clubsError && <p className="empty">Loading…</p>}
 
-      {(creating || clubs?.length === 0) && (
+      {!isSuper && clubs?.length === 0 && (
+        <section className="panel empty-state">
+          <h2 className="panel-title">You don't run a club yet</h2>
+          <p className="muted">
+            Clubs are created by a super admin, who then chooses each club's admins. Once you are added to a club, it
+            will show up here.
+          </p>
+        </section>
+      )}
+
+      {isSuper && (creating || clubs?.length === 0) && (
         <section className="panel">
           <h2 className="panel-title">Create a new club</h2>
           <p className="muted">All fields are required. You can change them later under “Club details”.</p>
@@ -121,6 +140,7 @@ export default function Manage() {
             </section>
           )}
           {tab === "gallery" && <GalleryManager key={club.id} club={club} notify={notify} />}
+          {tab === "admins" && <ClubAdmins key={club.id} club={club} onChanged={reloadClubs} notify={notify} />}
         </>
       )}
     </>

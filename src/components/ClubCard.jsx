@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { imageUrl } from "../api";
-import { initials } from "../utils";
+import { initials, namesList } from "../utils";
 
 export default function ClubCard({ club, children }) {
   const link = `/clubs/${club.id}`;
@@ -18,7 +18,7 @@ export default function ClubCard({ club, children }) {
             <h3>
               <Link to={link}>{club.name}</Link>
             </h3>
-            <p className="club-by">Run by {club.adminName}</p>
+            {club.admins?.length > 0 && <p className="club-by">Run by {namesList(club.admins)}</p>}
           </div>
         </div>
         <p className="club-desc">{club.description || "No description yet."}</p>

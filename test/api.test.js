@@ -15,7 +15,7 @@ process.env.MONGODB_URI = testUri;
 process.env.JWT_SECRET ||= "test-secret-test-secret-test-secret";
 
 const { default: app } = await import("../server/app.js");
-const { connectDB } = await import("../server/db.js");
+const { connectDB, upgradeData } = await import("../server/db.js");
 const { default: User } = await import("../server/models/User.js");
 const { default: Club } = await import("../server/models/Club.js");
 const { default: Notification } = await import("../server/models/Notification.js");
@@ -145,27 +145,44 @@ describe("CampusHub API", () => {
     assert.equal((await call("GET", "/api/me", { token: "garbage" })).status, 401);
   });
 
-  it("only club admins can create clubs and events", async () => {
+  it("only super admins create clubs, then choose the club's admins", async () => {
     const student = ctx.kasun.token;
     assert.equal((await call("POST", "/api/clubs", { body: { name: "Chess" } })).status, 401);
     assert.equal((await call("POST", "/api/clubs", { token: student, body: { name: "Chess" } })).status, 403);
 
-    ctx.admin1 = (await login("admin1@test.lk", "Passw0rd!")).token;
+    const admin1 = await login("admin1@test.lk", "Passw0rd!");
+    ctx.admin1 = admin1.token;
+    ctx.admin1Id = admin1.user.id;
     ctx.admin2 = (await login("admin2@test.lk", "Passw0rd!")).token;
+    ctx.root = (await login("root@test.lk", "Passw0rd!")).token;
 
     ctx.img = (await uploadImage(ctx.admin1)).data.id;
     ctx.clubBody = { description: "Weekly games and friendly tournaments", contactEmail: "chess@test.lk", coverImageId: ctx.img };
 
-    const club = await call("POST", "/api/clubs", {
-      token: ctx.admin1,
-      body: { name: "Chess Club", ...ctx.clubBody },
-    });
-    assert.equal(club.status, 201);
-    assert.equal(club.data.memberCount, 1);
-    assert.equal(club.data.member, true);
-    ctx.club = club.data;
+    const byClubAdmin = await call("POST", "/api/clubs", { token: ctx.admin1, body: { name: "Chess Club", ...ctx.clubBody } });
+    assert.equal(byClubAdmin.status, 403, "club admins cannot create clubs");
 
-    const dup = await call("POST", "/api/clubs", { token: ctx.admin1, body: { name: "chess club", ...ctx.clubBody } });
+    const club = await call("POST", "/api/clubs", { token: ctx.root, body: { name: "Chess Club", ...ctx.clubBody } });
+    assert.equal(club.status, 201);
+    assert.equal(club.data.memberCount, 0);
+    assert.deepEqual(club.data.adminIds, []);
+
+    const noAdmin = await call("POST", "/api/events", {
+      token: ctx.admin1,
+      body: { title: "Too early", eventDate: futureDate(3), venue: "Hall", capacity: 5, imageId: ctx.img, clubId: club.data.id },
+    });
+    assert.equal(noAdmin.status, 403, "not an admin of this club yet");
+
+    const addUrl = `/api/clubs/${club.data.id}/admins`;
+    assert.equal((await call("POST", addUrl, { token: ctx.admin1, body: { userId: ctx.admin1Id } })).status, 403);
+    const added = await call("POST", addUrl, { token: ctx.root, body: { userId: ctx.admin1Id } });
+    assert.equal(added.status, 200);
+    assert.deepEqual(added.data.adminIds, [ctx.admin1Id]);
+    assert.deepEqual(added.data.admins, [{ id: ctx.admin1Id, name: "Admin One" }]);
+    assert.equal(added.data.memberCount, 1, "admins are members too");
+    ctx.club = added.data;
+
+    const dup = await call("POST", "/api/clubs", { token: ctx.root, body: { name: "chess club", ...ctx.clubBody } });
     assert.equal(dup.status, 409);
   });
 
@@ -333,9 +350,7 @@ describe("CampusHub API", () => {
     assert.equal((await call("GET", "/api/me/managed/clubs", { token: ctx.admin1 })).data.length, 1);
     assert.equal((await call("GET", "/api/me/managed/clubs", { token: ctx.admin2 })).data.length, 0);
     assert.equal((await call("GET", "/api/me/managed/clubs", { token: ctx.kasun.token })).status, 403);
-    const root = (await login("root@test.lk", "Passw0rd!")).token;
-    assert.equal((await call("GET", "/api/me/managed/clubs", { token: root })).data.length, 1);
-    ctx.root = root;
+    assert.equal((await call("GET", "/api/me/managed/clubs", { token: ctx.root })).data.length, 1);
   });
 
   it("super admin manages roles; others cannot", async () => {
@@ -347,9 +362,10 @@ describe("CampusHub API", () => {
     const kasun = users.data.find((u) => u.email === "kasun@test.lk");
     const root = users.data.find((u) => u.email === "root@test.lk");
 
-    const promoted = await call("PUT", `/api/admin/users/${kasun.id}/role`, { token: ctx.root, body: { role: "CLUB_ADMIN" } });
-    assert.equal(promoted.status, 200);
-    assert.equal(promoted.data.role, "CLUB_ADMIN");
+    const direct = await call("PUT", `/api/admin/users/${kasun.id}/role`, { token: ctx.root, body: { role: "CLUB_ADMIN" } });
+    assert.equal(direct.status, 400, "club admins are made by adding them to a club");
+    assert.match(direct.data.message, /add them to a club/);
+    assert.deepEqual(users.data.find((u) => u.email === "admin1@test.lk").adminOf, [{ id: ctx.club.id, name: "Chess Club" }]);
 
     assert.equal((await call("PUT", `/api/admin/users/${root.id}/role`, { token: ctx.root, body: { role: "STUDENT" } })).status, 400);
     assert.equal((await call("PUT", `/api/admin/users/${kasun.id}/role`, { token: ctx.root, body: { role: "KING" } })).status, 400);
@@ -368,10 +384,10 @@ describe("CampusHub API", () => {
   });
 
   it("new clubs need a description, contact email and cover image", async () => {
-    const missing = await call("POST", "/api/clubs", { token: ctx.admin1, body: { name: "Film Club" } });
+    const missing = await call("POST", "/api/clubs", { token: ctx.root, body: { name: "Film Club" } });
     assert.equal(missing.status, 400);
     const badImage = await call("POST", "/api/clubs", {
-      token: ctx.admin1,
+      token: ctx.root,
       body: { name: "Film Club", ...ctx.clubBody, coverImageId: "000000000000000000000000" },
     });
     assert.equal(badImage.status, 400);
@@ -640,18 +656,15 @@ describe("CampusHub API", () => {
     assert.equal(cancelled.type, "event_cancelled");
     assert.equal(cancelled.title, "Robotics night was cancelled");
 
-    // Role changes are always sent; setting the same role again sends nothing.
+    // Being made a club admin is always sent; adding the same person again sends nothing.
     const palaId = (await call("GET", "/api/me", { token: pala })).data.id;
-    await call("PUT", `/api/admin/users/${palaId}/role`, { token: ctx.root, body: { role: "CLUB_ADMIN" } });
-    await call("PUT", `/api/admin/users/${palaId}/role`, { token: ctx.root, body: { role: "CLUB_ADMIN" } });
-    assert.deepEqual(await types(pala), ["role_changed"]);
-
-    // A club admin's new club is announced to super admins.
-    const cover = (await uploadImage(pala)).data.id;
-    await call("POST", "/api/clubs", { token: pala, body: { ...ctx.clubBody, name: "Drama Club", coverImageId: cover } });
-    const rootNote = (await notes(ctx.root)).list[0];
-    assert.equal(rootNote.type, "club_created");
-    assert.equal(rootNote.title, "New club: Drama Club");
+    await call("POST", `/api/clubs/${ctx.club.id}/admins`, { token: ctx.root, body: { userId: palaId } });
+    await call("POST", `/api/clubs/${ctx.club.id}/admins`, { token: ctx.root, body: { userId: palaId } });
+    const made = (await notes(pala)).list;
+    assert.deepEqual(made.map((n) => n.title), ["You are now an admin of Chess Club"]);
+    assert.equal(made[0].link, `/manage?club=${ctx.club.id}`);
+    await call("DELETE", `/api/clubs/${ctx.club.id}/admins/${palaId}`, { token: ctx.root });
+    assert.equal((await notes(pala)).list[0].title, "You are no longer an admin of Chess Club");
 
     // Reading and clearing, and nobody sees another person's notifications.
     let mine = await notes(mala);
@@ -667,6 +680,104 @@ describe("CampusHub API", () => {
     assert.equal((await call("DELETE", "/api/me/notifications", { token: mala })).status, 204);
     assert.deepEqual((await notes(mala)).list, [], "a cleared reminder does not come back");
     assert.ok((await notes(pala)).list.length > 0, "clearing one person's list leaves others alone");
+  });
+
+  it("clubs can have several admins, chosen and removed by super admins", async () => {
+    const cover = (await uploadImage(ctx.root)).data.id;
+    const art = (await call("POST", "/api/clubs", { token: ctx.root, body: { ...ctx.clubBody, name: "Art Club", coverImageId: cover } })).data;
+    const users = (await call("GET", "/api/admin/users", { token: ctx.root })).data;
+    const idOf = (email) => users.find((u) => u.email === email).id;
+    const url = `/api/clubs/${art.id}/admins`;
+
+    for (const email of ["admin2@test.lk", "kasun@test.lk"]) {
+      assert.equal((await call("POST", url, { token: ctx.root, body: { userId: idOf(email) } })).status, 200);
+    }
+    const rootAsAdmin = await call("POST", url, { token: ctx.root, body: { userId: idOf("root@test.lk") } });
+    assert.equal(rootAsAdmin.status, 400);
+    assert.equal((await call("POST", url, { token: ctx.root, body: { userId: "000000000000000000000000" } })).status, 404);
+    assert.equal((await call("POST", url, { token: ctx.admin2, body: { userId: idOf("nimal@test.lk") } })).status, 403);
+
+    // The student who was added is now a club admin, and both admins can run the club.
+    const kasun = await login("kasun@test.lk", "secret1");
+    assert.equal(kasun.user.role, "CLUB_ADMIN");
+    const edit = (token) =>
+      call("PUT", `/api/clubs/${art.id}`, { token, body: { name: "Art Club", description: "Painting and drawing", contactEmail: "art@test.lk" } });
+    assert.equal((await edit(kasun.token)).status, 200);
+    assert.equal((await edit(ctx.admin2)).status, 200);
+    assert.equal((await edit(ctx.admin1)).status, 403, "admins of another club cannot");
+    const managed = (await call("GET", "/api/me/managed/clubs", { token: kasun.token })).data;
+    assert.deepEqual(managed.map((c) => c.name), ["Art Club"]);
+
+    // Removing a student's only club makes them a student again.
+    const removed = await call("DELETE", `${url}/${idOf("kasun@test.lk")}`, { token: ctx.root });
+    assert.deepEqual(removed.data.adminIds, [idOf("admin2@test.lk")]);
+    assert.equal((await call("GET", "/api/me", { token: kasun.token })).data.role, "STUDENT");
+    assert.equal((await edit(kasun.token)).status, 403);
+    assert.equal((await call("DELETE", `${url}/${idOf("kasun@test.lk")}`, { token: ctx.root })).status, 404);
+
+    // Making a club admin a student takes them off every club.
+    await call("PUT", `/api/admin/users/${idOf("admin2@test.lk")}/role`, { token: ctx.root, body: { role: "STUDENT" } });
+    assert.deepEqual((await call("GET", `/api/clubs/${art.id}`)).data.adminIds, []);
+    assert.equal((await edit(ctx.admin2)).status, 403);
+  });
+
+  it("features one event per club in the spotlight", async () => {
+    const image = (await uploadImage(ctx.admin1)).data.id;
+    const make = async (title) =>
+      (await call("POST", "/api/events", {
+        token: ctx.admin1,
+        body: { title, eventDate: futureDate(9), venue: "Hall", capacity: 20, imageId: image, clubId: ctx.club.id },
+      })).data;
+    const a = await make("Spotlight A");
+    const b = await make("Spotlight B");
+    const feature = (id, featured, token = ctx.admin1) => call("PUT", `/api/events/${id}/feature`, { token, body: { featured } });
+
+    assert.equal((await feature(a.id, true, ctx.kasun.token)).status, 403);
+    assert.equal((await feature(a.id, true, ctx.admin2)).status, 403);
+    assert.equal((await feature(a.id, true)).data.featured, true);
+    assert.deepEqual((await call("GET", "/api/events?featured=1")).data.map((e) => e.title), ["Spotlight A"]);
+    await feature(b.id, true);
+    assert.deepEqual((await call("GET", "/api/events?featured=1")).data.map((e) => e.title), ["Spotlight B"], "one per club");
+    await feature(b.id, false);
+    assert.deepEqual((await call("GET", "/api/events?featured=1")).data, []);
+
+    const past = await Event.create({ title: "Old", eventDate: new Date(Date.now() - 86400000), venue: "x", capacity: 5, seatsLeft: 5, club: ctx.club.id });
+    assert.equal((await feature(String(past._id), true)).status, 400);
+  });
+
+  it("ranks clubs by points", async () => {
+    const all = await call("GET", "/api/clubs/rankings?period=all");
+    assert.equal(all.status, 200);
+    assert.equal(all.data.period, "all");
+    assert.deepEqual(all.data.points, { event: 10, registration: 2, photo: 1, member: 1 });
+    const chess = all.data.list.find((r) => r.club.name === "Chess Club");
+    const club = await Club.findOne({ name: "Chess Club" }).lean();
+    assert.equal(chess.events, await Event.countDocuments({ club: club._id }));
+    const eventIds = (await Event.find({ club: club._id }, { _id: 1 }).lean()).map((e) => e._id);
+    assert.equal(chess.registrations, await Registration.countDocuments({ event: { $in: eventIds } }));
+    assert.equal(chess.members, club.members.length);
+    assert.equal(chess.points, chess.events * 10 + chess.registrations * 2 + chess.photos + chess.members);
+    assert.equal(all.data.list[0].rank, 1);
+    for (let i = 1; i < all.data.list.length; i++) {
+      assert.ok(all.data.list[i - 1].points >= all.data.list[i].points, "sorted by points");
+    }
+
+    const month = await call("GET", "/api/clubs/rankings?period=bogus");
+    assert.equal(month.data.period, "month");
+    assert.ok(month.data.since);
+    const chessMonth = month.data.list.find((r) => r.club.name === "Chess Club");
+    assert.ok(chessMonth.points <= chess.points);
+  });
+
+  it("moves clubs from one admin to a list of admins", async () => {
+    const adminId = new mongoose.Types.ObjectId();
+    const { insertedId } = await Club.collection.insertOne({ name: "Old Club", nameLower: "old club", admin: adminId, members: [] });
+    await upgradeData(mongoose.connection.db);
+    await upgradeData(mongoose.connection.db);
+    const club = await Club.collection.findOne({ _id: insertedId });
+    assert.equal(club.admin, undefined);
+    assert.deepEqual(club.admins.map(String), [String(adminId)]);
+    await Club.collection.deleteOne({ _id: insertedId });
   });
 
   it("unknown API routes return JSON 404", async () => {

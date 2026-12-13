@@ -9,6 +9,7 @@ export const NOTIFICATION_TYPES = [
   "reminder",
   "event_full",
   "club_created",
+  "club_admin",
   "role_changed",
   "security",
 ];

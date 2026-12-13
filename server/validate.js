@@ -182,6 +182,17 @@ export const answersSchema = z.object({
   answers: z.record(z.string(), z.union([z.string(), z.number()])).optional().default({}),
 });
 
+// Club admins are made by adding someone to a club, not by picking the role.
 export const roleSchema = z.object({
-  role: z.enum(["STUDENT", "CLUB_ADMIN", "SUPER_ADMIN"]),
+  role: z
+    .string()
+    .refine((role) => role === "STUDENT" || role === "SUPER_ADMIN", {
+      message: "Choose Student or Super admin. To make someone a club admin, add them to a club",
+    }),
 });
+
+export const clubAdminSchema = z.object({ userId: objectId });
+
+export const featureSchema = z.object({ featured: z.boolean() });
+
+export const rankingPeriodSchema = z.enum(["month", "all"]).catch("month");

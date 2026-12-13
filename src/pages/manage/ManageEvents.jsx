@@ -106,6 +106,24 @@ export default function ManageEvents({ club, notify }) {
         <button type="button" className="btn btn-ghost btn-small" onClick={() => setEditing(event)}>
           Edit
         </button>
+        {!finished && (
+          <button
+            type="button"
+            className={event.featured ? "btn btn-feature on btn-small" : "btn btn-feature btn-small"}
+            aria-pressed={event.featured}
+            title="Show this event in the Spotlight on the home page. One event per club at a time."
+            onClick={() =>
+              run(
+                () => api.put(`/events/${event.id}/feature`, { featured: !event.featured }),
+                event.featured
+                  ? `"${event.title}" is no longer in the Spotlight.`
+                  : `"${event.title}" is now in the Spotlight on the home page.`
+              )
+            }
+          >
+            {event.featured ? "★ In Spotlight" : "☆ Add to Spotlight"}
+          </button>
+        )}
         {!finished && event.registrationOpen && (
           <button
             type="button"

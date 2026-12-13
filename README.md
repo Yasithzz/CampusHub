@@ -10,14 +10,15 @@ A full-stack platform where university students discover campus events, join clu
 
 - Sign up / log in (JWT, passwords hashed with bcrypt). Students give their student ID (letters, numbers and `/`) when they sign up
 - Account settings for every role: change name, email, student ID and password (changing the password logs out other devices)
-- Notifications: a bell in the top bar with an unread count, pop-up alerts for new ones, and settings to turn each kind off. Sent for new club events, event time / venue changes, cancellations, more time to register, registration confirmations, reminders a day before, full events (club admins), new clubs (super admins), role changes and account changes
+- Notifications: a bell in the top bar with an unread count, pop-up alerts for new ones, and settings to turn each kind off. Sent for new club events, event time / venue changes, cancellations, more time to register, registration confirmations, reminders a day before, full events (club admins), being made or removed as a club admin, role changes and account changes
 - Three roles: **Student**, **Club admin**, **Super admin** (role-based access control)
 - Browse and search events, filter by club, see how many seats are left
 - Register for / cancel an event: seat limits are enforced with an atomic update, so two people can never take the last seat, and nobody can register twice (unique index)
 - Join / leave clubs
-- Club admins: create clubs, create / edit / delete events, view attendee lists
-- Super admin: promote students to club admin
-- Integration tests (23) that run the real API against a real MongoDB, run in CI
+- Everyone signs up as a student. The super admin creates the clubs and chooses each club's admins from the students; a club can have several admins
+- Club admins run only their own clubs: events, registration questions and deadlines, attendee lists, club details and gallery
+- Promotion and competition between clubs: a **Spotlight** on the home page (each club features one event), **Share** / WhatsApp buttons on club and event pages, and **Club rankings** with monthly and all-time points (10 per event, 2 per registration, 1 per gallery photo, 1 per member) and awards such as "Most events"
+- Integration tests (27) that run the real API against a real MongoDB, run in CI
 
 ## Project structure
 
@@ -44,7 +45,7 @@ npm run dev               # API on http://localhost:8080, web app on http://loca
 
 Open http://localhost:5173.
 
-`npm run seed` needs `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`; there are no default credentials. Everyone else signs up in the app, and the super admin promotes club admins on the **Users** page.
+`npm run seed` needs `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`; there are no default credentials. Everyone else signs up in the app as a student. The super admin creates clubs on the **Manage** page and makes students club admins from the club's **Admins** tab or the **Users** page.
 
 Other commands: `npm run lint`, `npm run build`, `npm test`.
 
@@ -118,7 +119,9 @@ Every `git push` to `main` redeploys automatically.
 | GET | `/api/me/managed/clubs` | club admin | Clubs I manage |
 | GET | `/api/me/managed/events/:id/registrations` | club admin (own club) | Attendees of an event, with their answers |
 | GET | `/api/clubs`, `/api/clubs/:id` | public | List clubs / view one club with its gallery |
-| POST | `/api/clubs` | club admin | Create a club (name, description, contact email, cover image) |
+| GET | `/api/clubs/rankings?period=month\|all` | public | Clubs ranked by points |
+| POST | `/api/clubs` | super admin | Create a club (name, description, contact email, cover image) |
+| POST / DELETE | `/api/clubs/:id/admins[/:userId]` | super admin | Add / remove a club admin |
 | PUT | `/api/clubs/:id` | club admin (own club) | Edit club details |
 | POST / DELETE | `/api/clubs/:id/gallery[/:photoId]` | club admin (own club) | Add / remove a gallery photo |
 | POST / DELETE | `/api/clubs/:id/join` | logged in | Join / leave a club |
@@ -127,20 +130,21 @@ Every `git push` to `main` redeploys automatically.
 | POST | `/api/events` | club admin | Create an event (image, date and time, venue, maximum registrations, closing time, questions) |
 | PUT / DELETE | `/api/events/:id` | club admin (own club) | Edit / delete an event |
 | PUT | `/api/events/:id/registration` | club admin (own club) | Close registration now, or extend it |
+| PUT | `/api/events/:id/feature` | club admin (own club) | Put the event in the home page Spotlight (one per club) |
 | POST / DELETE | `/api/events/:id/register` | logged in | Register (with answers) / cancel |
 | POST | `/api/images` | club admin | Upload a JPG, PNG or WebP image (raw bytes, 3 MB max) |
 | GET | `/api/images/:id` | public | Get an image |
-| GET | `/api/admin/users` | super admin | List users |
-| PUT | `/api/admin/users/:id/role` | super admin | Change a user's role |
+| GET | `/api/admin/users` | super admin | List users, with the clubs each one runs |
+| PUT | `/api/admin/users/:id/role` | super admin | Make someone a student or a super admin |
 
 Send the token as `Authorization: Bearer <token>`.
 
 ## Data model (MongoDB collections)
 
 - `users`: name, email (unique), studentId, password hash, role, tokenVersion, notificationSettings
-- `clubs`: name, nameLower (unique), description, admin → user, members → [user]
+- `clubs`: name, nameLower (unique), description, admins → [user], members → [user]
 - `clubs` also hold: contactEmail, coverImage → image, gallery → [{ image, caption, event }]
-- `events`: title, description, eventDate, venue, capacity, seatsLeft, registrationDeadline, image → image, fields (the extra registration questions), club → club
+- `events`: title, description, eventDate, venue, capacity, seatsLeft, registrationDeadline, featured, image → image, fields (the extra registration questions), club → club
 - `registrations`: event → event, user → user, studentId, answers, createdAt (unique on event + user)
 - `notifications`: user → user, type, title, body, link, read (removed after 90 days)
 - `images`: the picture bytes and type. Pictures are stored in MongoDB, so no extra storage service is needed (the browser shrinks them before upload)

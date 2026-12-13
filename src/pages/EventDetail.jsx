@@ -7,6 +7,7 @@ import { canManageClub, formatDate, formatShort, formatTime, isPast } from "../u
 import Gallery from "../components/Gallery";
 import Notice from "../components/Notice";
 import StudentIdInput from "../components/StudentIdInput";
+import ShareButton from "../components/ShareButton";
 
 const inputType = { text: "text", number: "number", email: "email", phone: "tel" };
 
@@ -257,6 +258,16 @@ export default function EventDetail() {
               <Notice>{actionError}</Notice>
               <Notice type="success">{notice}</Notice>
               {box}
+              {!past && (
+                <>
+                  <p className="share-label">Tell your friends</p>
+                  <ShareButton
+                    title={event.title}
+                    text={`${event.title} by ${event.clubName}, ${formatShort(event.eventDate)} at ${event.venue}. Register on CampusHub:`}
+                    path={`/events/${event.id}`}
+                  />
+                </>
+              )}
             </div>
           </aside>
         </div>

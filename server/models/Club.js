@@ -19,13 +19,14 @@ const clubSchema = new mongoose.Schema(
     contactEmail: { type: String, default: "", maxlength: 200 },
     coverImage: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
     gallery: [galleryItemSchema],
-    admin: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    // The students a super admin chose to run this club. A club can have several.
+    admins: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     members: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },
   { timestamps: true }
 );
 
-clubSchema.index({ admin: 1 });
+clubSchema.index({ admins: 1 });
 clubSchema.index({ members: 1 });
 
 export default mongoose.models.Club || mongoose.model("Club", clubSchema);

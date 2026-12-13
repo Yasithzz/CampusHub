@@ -3,7 +3,8 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
-import { canManageClub, initials, isPast } from "../utils";
+import { canManageClub, initials, isPast, namesList } from "../utils";
+import ShareButton from "../components/ShareButton";
 import EventRow from "../components/EventRow";
 import Gallery from "../components/Gallery";
 import Notice from "../components/Notice";
@@ -14,8 +15,12 @@ export default function ClubDetail() {
   const location = useLocation();
 
   const loader = useCallback(async () => {
-    const [club, events] = await Promise.all([api.get(`/clubs/${id}`), api.get(`/events?clubId=${id}`)]);
-    return { club, events };
+    const [club, events, rankings] = await Promise.all([
+      api.get(`/clubs/${id}`),
+      api.get(`/events?clubId=${id}`),
+      api.get("/clubs/rankings?period=month").catch(() => null),
+    ]);
+    return { club, events, rank: rankings?.list.find((r) => r.club.id === id) ?? null };
   }, [id]);
   const { data, error: loadError, reload } = useLoad(loader);
   const [actionError, setActionError] = useState("");
@@ -33,7 +38,7 @@ export default function ClubDetail() {
     );
   }
 
-  const { club, events } = data;
+  const { club, events, rank } = data;
   const upcoming = events.filter((e) => !isPast(e.eventDate));
   const past = events.filter((e) => isPast(e.eventDate)).reverse();
   const pastShown = showAllPast ? past : past.slice(0, 3);
@@ -66,7 +71,16 @@ export default function ClubDetail() {
           <div className="club-hero-text">
             <h1>{club.name}</h1>
             <p className="muted">
-              Run by {club.adminName} · {club.memberCount} {club.memberCount === 1 ? "member" : "members"}
+              {club.admins.length > 0 && <>Run by {namesList(club.admins)} · </>}
+              {club.memberCount} {club.memberCount === 1 ? "member" : "members"}
+              {rank && (
+                <>
+                  {" · "}
+                  <Link to="/clubs/rankings" className="rank-link">
+                    #{rank.rank} this month · {rank.points} {rank.points === 1 ? "point" : "points"}
+                  </Link>
+                </>
+              )}
             </p>
           </div>
           <div className="club-hero-actions">
@@ -137,8 +151,8 @@ export default function ClubDetail() {
                 </dd>
               </div>
               <div>
-                <dt>Club admin</dt>
-                <dd>{club.adminName}</dd>
+                <dt>{club.admins.length === 1 ? "Club admin" : "Club admins"}</dt>
+                <dd>{club.admins.length ? namesList(club.admins) : "Not chosen yet"}</dd>
               </div>
               <div>
                 <dt>Members</dt>
@@ -149,6 +163,12 @@ export default function ClubDetail() {
                 <dd>{upcoming.length}</dd>
               </div>
             </dl>
+            <p className="share-label">Invite friends to this club</p>
+            <ShareButton
+              title={club.name}
+              text={`Join ${club.name} on CampusHub!`}
+              path={`/clubs/${club.id}`}
+            />
           </div>
         </aside>
       </div>
