@@ -43,6 +43,19 @@ export default function ManageEvents({ club, notify }) {
     setExtending({ id: event.id, value: toInputValue(later.toISOString()), max: toInputValue(event.eventDate) });
   };
 
+  // Questions used in this club's other events, offered as suggestions in the event form.
+  const pastQuestions = [];
+  const seenLabels = new Set();
+  for (const e of events ?? []) {
+    for (const f of e.fields) {
+      const key = f.label.toLowerCase();
+      if (!seenLabels.has(key)) {
+        seenLabels.add(key);
+        pastQuestions.push({ label: f.label, type: f.type, options: f.options });
+      }
+    }
+  }
+
   const upcoming = (events ?? []).filter((e) => !isPast(e.eventDate));
   const past = (events ?? []).filter((e) => isPast(e.eventDate)).reverse();
 
@@ -133,6 +146,7 @@ export default function ManageEvents({ club, notify }) {
             key={editing.id || "new"}
             event={editing.id ? editing : null}
             clubId={club.id}
+            pastQuestions={pastQuestions}
             onSubmit={save}
             onCancel={() => setEditing(null)}
           />

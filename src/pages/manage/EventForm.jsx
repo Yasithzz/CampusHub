@@ -25,7 +25,7 @@ const fromEvent = (event) => ({
 
 const toIso = (local) => (local ? new Date(local).toISOString() : null);
 
-export default function EventForm({ event, clubId, onSubmit, onCancel }) {
+export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuestions }) {
   const [values, setValues] = useState(() => fromEvent(event));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -131,7 +131,11 @@ export default function EventForm({ event, clubId, onSubmit, onCancel }) {
       </div>
 
       <div className="form-full">
-        <FieldBuilder fields={values.fields} onChange={(fields) => setValues((v) => ({ ...v, fields }))} />
+        <FieldBuilder
+          fields={values.fields}
+          pastQuestions={pastQuestions}
+          onChange={(fields) => setValues((v) => ({ ...v, fields }))}
+        />
       </div>
 
       <div className="form-full">

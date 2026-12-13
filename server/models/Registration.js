@@ -4,6 +4,7 @@ const registrationSchema = new mongoose.Schema(
   {
     event: { type: mongoose.Schema.Types.ObjectId, ref: "Event", required: true },
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    studentId: { type: String, trim: true, maxlength: 30 },
     // Answers to the event's extra questions. The label is copied so the answer still
     // makes sense if the club admin later renames or removes the question.
     answers: [

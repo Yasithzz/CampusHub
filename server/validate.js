@@ -9,6 +9,7 @@ export const isObjectId = (value) => /^[a-f\d]{24}$/i.test(String(value));
 const LABELS = {
   name: "Name",
   email: "Email",
+  studentId: "Student ID",
   password: "Password",
   description: "Description",
   contactEmail: "Contact email",
@@ -132,7 +133,17 @@ export const registrationWindowSchema = z
   })
   .refine((d) => d.closeNow || d.registrationDeadline, { message: "Choose when registration should close" });
 
+// Student IDs: letters, numbers and forward slashes only (e.g. IT21004567 or 2021/CS/045).
+export const STUDENT_ID_PATTERN = /^[A-Za-z0-9/]+$/;
+
 export const answersSchema = z.object({
+  studentId: z
+    .string({ required_error: "Student ID is required" })
+    .trim()
+    .min(1, "Student ID is required")
+    .max(30, "Student ID can be at most 30 characters")
+    .regex(STUDENT_ID_PATTERN, "Student ID can only contain letters, numbers and /")
+    .transform((id) => id.toUpperCase()),
   answers: z.record(z.string(), z.union([z.string(), z.number()])).optional().default({}),
 });
 

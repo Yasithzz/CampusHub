@@ -1,9 +1,12 @@
-import { FIELD_TYPES, newKey } from "./fields";
+import { COMMON_QUESTIONS, FIELD_TYPES, isStudentIdLabel, newKey } from "./fields";
+import QuestionInput from "./QuestionInput";
 
 const MAX_FIELDS = 15;
 
 /** Lets the club admin add the extra questions students answer when they register. */
-export default function FieldBuilder({ fields, onChange }) {
+export default function FieldBuilder({ fields, onChange, pastQuestions = [] }) {
+  // Questions this club asked before come first, then the common ones.
+  const pool = [...pastQuestions.filter((q) => !isStudentIdLabel(q.label)), ...COMMON_QUESTIONS];
   const update = (i, patch) => onChange(fields.map((f, j) => (j === i ? { ...f, ...patch } : f)));
   const remove = (i) => onChange(fields.filter((_, j) => j !== i));
   const move = (i, delta) => {
@@ -18,23 +21,21 @@ export default function FieldBuilder({ fields, onChange }) {
     <fieldset className="builder">
       <legend>Registration questions</legend>
       <p className="hint">
-        Name and email are collected automatically. Add anything else you need from students, such as
-        student ID, faculty or T-shirt size.
+        Name, email and <strong>student ID</strong> are always collected. Add anything else you need, such as
+        faculty or T-shirt size. Suggestions appear while you type.
       </p>
 
       {fields.map((f, i) => (
         <div className="builder-row" key={f.key}>
           <div className="builder-main">
-            <label className="field">
-              <span>Question {i + 1}</span>
-              <input
-                required
-                maxLength={120}
-                value={f.label}
-                placeholder="e.g. Student ID"
-                onChange={(e) => update(i, { label: e.target.value })}
-              />
-            </label>
+            <QuestionInput
+              index={i}
+              value={f.label}
+              pool={pool}
+              exclude={fields.map((other) => other.label)}
+              onChange={(label) => update(i, { label })}
+              onPick={(q) => update(i, { label: q.label, type: q.type, optionsText: (q.options ?? []).join("\n") })}
+            />
             <label className="field">
               <span>Answer type</span>
               <select value={f.type} onChange={(e) => update(i, { type: e.target.value })}>
@@ -45,6 +46,9 @@ export default function FieldBuilder({ fields, onChange }) {
                 ))}
               </select>
             </label>
+            {isStudentIdLabel(f.label) && (
+              <p className="builder-warn">Student ID is already asked on every registration, so you can remove this question.</p>
+            )}
             {f.type === "select" && (
               <label className="field builder-options">
                 <span>Options (one per line, at least 2)</span>

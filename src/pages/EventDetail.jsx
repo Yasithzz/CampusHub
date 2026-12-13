@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
@@ -72,6 +72,15 @@ export default function EventDetail() {
   const { data, error: loadError, reload } = useLoad(loader);
 
   const [answers, setAnswers] = useState({});
+  const [studentId, setStudentId] = useState(null); // null: use the one saved on the account
+  const [idWarning, setIdWarning] = useState(0); // time a blocked character was typed
+
+  // Keep the "only letters, numbers and /" warning on screen for a few seconds.
+  useEffect(() => {
+    if (!idWarning) return undefined;
+    const timer = setTimeout(() => setIdWarning(0), 3000);
+    return () => clearTimeout(timer);
+  }, [idWarning]);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
@@ -92,6 +101,7 @@ export default function EventDetail() {
   const past = isPast(event.eventDate);
   const left = Math.max(event.capacity - event.registeredCount, 0);
   const photos = club.gallery.filter((p) => p.eventId === event.id);
+  const studentIdValue = studentId ?? user?.studentId ?? "";
 
   const act = async (action, message) => {
     setBusy(true);
@@ -111,7 +121,10 @@ export default function EventDetail() {
 
   const register = (e) => {
     e.preventDefault();
-    act(() => api.post(`/events/${event.id}/register`, { answers }), "You're registered. See you there!");
+    act(
+      () => api.post(`/events/${event.id}/register`, { studentId: studentIdValue, answers }),
+      "You're registered. See you there!"
+    );
   };
 
   let box;
@@ -152,7 +165,32 @@ export default function EventDetail() {
   } else {
     box = (
       <form onSubmit={register}>
-        {event.fields.length > 0 && <p className="box-intro">Please answer a few questions to register.</p>}
+        <p className="box-intro">Fill in your details to register.</p>
+        <label className="field">
+          <span>
+            Student ID<span className="req"> *</span>
+          </span>
+          <input
+            required
+            maxLength={30}
+            pattern="[A-Za-z0-9/]+"
+            title="Letters, numbers and / only"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            value={studentIdValue}
+            onChange={(e) => {
+              const clean = e.target.value.replace(/[^A-Za-z0-9/]/g, "").toUpperCase();
+              if (/[^A-Za-z0-9/]/.test(e.target.value)) setIdWarning(Date.now());
+              setStudentId(clean);
+            }}
+          />
+          {idWarning ? (
+            <small className="field-error">Only letters, numbers and / can be used.</small>
+          ) : (
+            <small className="hint">Letters, numbers and / only, e.g. IT21004567 or 2021/CS/045</small>
+          )}
+        </label>
         {event.fields.map((field) => (
           <Question
             key={field.id}

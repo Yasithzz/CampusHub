@@ -3,6 +3,7 @@ import { z } from "zod";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
 import Registration from "../models/Registration.js";
+import User from "../models/User.js";
 import { assertCanManage, requireAuth, requireRole } from "../auth.js";
 import { HttpError, asyncHandler } from "../errors.js";
 import { answersSchema, eventSchema, isObjectId, parse, registrationWindowSchema } from "../validate.js";
@@ -210,7 +211,7 @@ router.post(
     if (await Registration.exists({ event: event._id, user: req.user._id })) {
       throw new HttpError(409, "You are already registered for this event");
     }
-    const { answers } = parse(answersSchema, req.body);
+    const { studentId, answers } = parse(answersSchema, req.body);
     const stored = checkAnswers(event.fields ?? [], answers);
 
     // Take a seat atomically: the update only matches while seats remain.
@@ -221,13 +222,17 @@ router.post(
     if (!taken) throw new HttpError(409, "This event is full");
 
     try {
-      await Registration.create({ event: event._id, user: req.user._id, answers: stored });
+      await Registration.create({ event: event._id, user: req.user._id, studentId, answers: stored });
     } catch (err) {
       await Event.updateOne({ _id: event._id }, { $inc: { seatsLeft: 1 } });
       if (err.code === 11000) {
         throw new HttpError(409, "You are already registered for this event");
       }
       throw err;
+    }
+    // Remember it so the next registration form is filled in already.
+    if (req.user.studentId !== studentId) {
+      await User.updateOne({ _id: req.user._id }, { $set: { studentId } });
     }
     res.status(204).end();
   })

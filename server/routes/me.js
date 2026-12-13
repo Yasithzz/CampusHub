@@ -81,6 +81,7 @@ router.get(
           userId: String(r.user._id),
           name: r.user.name,
           email: r.user.email,
+          studentId: r.studentId || "",
           registeredAt: new Date(r.createdAt).toISOString(),
           answers: Object.fromEntries((r.answers ?? []).map((a) => [String(a.field), a.value])),
         })),

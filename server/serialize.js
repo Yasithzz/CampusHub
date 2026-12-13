@@ -6,6 +6,7 @@ export const userDto = (u) => ({
   name: u.name,
   email: u.email,
   role: u.role,
+  studentId: u.studentId || "",
 });
 
 const idOrNull = (value) => (value ? idOf(value) : null);

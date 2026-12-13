@@ -191,16 +191,16 @@ describe("CampusHub API", () => {
   });
 
   it("registers for an event, enforces seats and duplicates, and frees seats", async () => {
-    const reg = await call("POST", `/api/events/${ctx.event.id}/register`, { token: ctx.kasun.token });
+    const reg = await call("POST", `/api/events/${ctx.event.id}/register`, { token: ctx.kasun.token, body: { studentId: "IT21000001" } });
     assert.equal(reg.status, 204);
 
-    const again = await call("POST", `/api/events/${ctx.event.id}/register`, { token: ctx.kasun.token });
+    const again = await call("POST", `/api/events/${ctx.event.id}/register`, { token: ctx.kasun.token, body: { studentId: "IT21000001" } });
     assert.equal(again.status, 409);
 
     const nimal = (
       await call("POST", "/api/auth/register", { body: { name: "Nimal", email: "nimal@test.lk", password: "secret1" } })
     ).data;
-    const full = await call("POST", `/api/events/${ctx.event.id}/register`, { token: nimal.token });
+    const full = await call("POST", `/api/events/${ctx.event.id}/register`, { token: nimal.token, body: { studentId: "IT21000001" } });
     assert.equal(full.status, 409);
     assert.match(full.data.message, /full/i);
 
@@ -214,7 +214,7 @@ describe("CampusHub API", () => {
     assert.equal((await call("DELETE", `/api/events/${ctx.event.id}/register`, { token: ctx.kasun.token })).status, 404);
     assert.equal((await call("GET", `/api/events/${ctx.event.id}`)).data.registeredCount, 0);
 
-    assert.equal((await call("POST", `/api/events/${ctx.event.id}/register`, { token: nimal.token })).status, 204);
+    assert.equal((await call("POST", `/api/events/${ctx.event.id}/register`, { token: nimal.token, body: { studentId: "IT21000001" } })).status, 204);
     ctx.nimal = nimal;
   });
 
@@ -224,8 +224,8 @@ describe("CampusHub API", () => {
       body: { title: "Last seat", eventDate: futureDate(4), venue: "Hall", capacity: 1, imageId: ctx.img, clubId: ctx.club.id },
     });
     const results = await Promise.all([
-      call("POST", `/api/events/${created.data.id}/register`, { token: ctx.kasun.token }),
-      call("POST", `/api/events/${created.data.id}/register`, { token: ctx.nimal.token }),
+      call("POST", `/api/events/${created.data.id}/register`, { token: ctx.kasun.token, body: { studentId: "IT21000001" } }),
+      call("POST", `/api/events/${created.data.id}/register`, { token: ctx.nimal.token, body: { studentId: "IT21000001" } }),
     ]);
     const statuses = results.map((r) => r.status).sort();
     assert.deepEqual(statuses, [204, 409]);
@@ -241,7 +241,7 @@ describe("CampusHub API", () => {
       seatsLeft: 5,
       club: ctx.club.id,
     });
-    const res = await call("POST", `/api/events/${past._id}/register`, { token: ctx.kasun.token });
+    const res = await call("POST", `/api/events/${past._id}/register`, { token: ctx.kasun.token, body: { studentId: "IT21000001" } });
     assert.equal(res.status, 400);
   });
 
@@ -282,8 +282,8 @@ describe("CampusHub API", () => {
       token: ctx.admin1,
       body: { title: "Tiny", eventDate: futureDate(6), venue: "Room", capacity: 2, imageId: ctx.img, clubId: ctx.club.id },
     });
-    await call("POST", `/api/events/${impossible.data.id}/register`, { token: ctx.kasun.token });
-    await call("POST", `/api/events/${impossible.data.id}/register`, { token: ctx.nimal.token });
+    await call("POST", `/api/events/${impossible.data.id}/register`, { token: ctx.kasun.token, body: { studentId: "IT21000001" } });
+    await call("POST", `/api/events/${impossible.data.id}/register`, { token: ctx.nimal.token, body: { studentId: "IT21000001" } });
     const below = await call("PUT", `/api/events/${impossible.data.id}`, {
       token: ctx.admin1,
       body: { title: "Tiny", eventDate: futureDate(6), venue: "Room", capacity: 1, clubId: ctx.club.id },
@@ -410,20 +410,28 @@ describe("CampusHub API", () => {
     const [idField, sizeField] = created.data.fields;
     const url = `/api/events/${created.data.id}/register`;
 
-    assert.equal((await call("POST", url, { token: ctx.nimal.token, body: { answers: {} } })).status, 400);
+    assert.equal((await call("POST", url, { token: ctx.nimal.token, body: { studentId: "IT21000001", answers: {} } })).status, 400);
     const badChoice = await call("POST", url, {
       token: ctx.nimal.token,
-      body: { answers: { [idField.id]: "IT123", [sizeField.id]: "XXL" } },
+      body: { studentId: "IT21000001", answers: { [idField.id]: "IT123", [sizeField.id]: "XXL" } },
     });
     assert.equal(badChoice.status, 400);
-    const ok = await call("POST", url, {
-      token: ctx.nimal.token,
-      body: { answers: { [idField.id]: "IT123", [sizeField.id]: "M" } },
-    });
+    const answers = { [idField.id]: "IT123", [sizeField.id]: "M" };
+    const noId = await call("POST", url, { token: ctx.nimal.token, body: { answers } });
+    assert.equal(noId.status, 400);
+    assert.equal(noId.data.message, "Student ID is required");
+    for (const bad of ["IT 2104", "IT-2104", "IT_21", "21\\04", "<b>1</b>"]) {
+      const res = await call("POST", url, { token: ctx.nimal.token, body: { studentId: bad, answers } });
+      assert.equal(res.status, 400, bad);
+      assert.match(res.data.message, /letters, numbers and \//);
+    }
+    const ok = await call("POST", url, { token: ctx.nimal.token, body: { studentId: " 2021/cs/045 ", answers } });
     assert.equal(ok.status, 204);
+    assert.equal((await call("GET", "/api/me", { token: ctx.nimal.token })).data.studentId, "2021/CS/045");
 
     const list = await call("GET", `/api/me/managed/events/${created.data.id}/registrations`, { token: ctx.admin1 });
     assert.deepEqual(list.data.columns.map((c) => c.label), ["Student ID", "T-shirt size", "Phone"]);
+    assert.equal(list.data.list[0].studentId, "2021/CS/045");
     assert.equal(list.data.list[0].answers[idField.id], "IT123");
     assert.equal(list.data.list[0].answers[sizeField.id], "M");
 
@@ -463,7 +471,7 @@ describe("CampusHub API", () => {
     assert.equal(closed.status, 200);
     assert.equal(closed.data.registrationOpen, false);
 
-    const late = await call("POST", `/api/events/${id}/register`, { token: ctx.nimal.token });
+    const late = await call("POST", `/api/events/${id}/register`, { token: ctx.nimal.token, body: { studentId: "IT21000001" } });
     assert.equal(late.status, 400);
     assert.match(late.data.message, /closed/i);
 
@@ -471,7 +479,7 @@ describe("CampusHub API", () => {
     const extended = await call("PUT", windowUrl, { token: ctx.admin1, body: { registrationDeadline: futureDate(7) } });
     assert.equal(extended.status, 200);
     assert.equal(extended.data.registrationOpen, true);
-    assert.equal((await call("POST", `/api/events/${id}/register`, { token: ctx.nimal.token })).status, 204);
+    assert.equal((await call("POST", `/api/events/${id}/register`, { token: ctx.nimal.token, body: { studentId: "IT21000001" } })).status, 204);
   });
 
   it("deleting an event removes its registrations", async () => {

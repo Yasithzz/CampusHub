@@ -39,11 +39,12 @@ export default function EventRegistrations() {
 
   const { event, columns, list } = data;
   const closed = !event.registrationOpen;
-  const headers = ["#", "Name", "Email", "Registered at", ...columns.map((c) => c.label)];
+  const headers = ["#", "Name", "Email", "Student ID", "Registered at", ...columns.map((c) => c.label)];
   const rows = list.map((r, i) => [
     i + 1,
     r.name,
     r.email,
+    r.studentId,
     formatDateTime(r.registeredAt),
     ...columns.map((c) => r.answers[c.id] ?? ""),
   ]);
