@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth-context";
 import Notice from "../components/Notice";
+import StudentIdInput from "../components/StudentIdInput";
 
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [name, setName] = useState("");
+  const [studentId, setStudentId] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -18,7 +20,7 @@ export default function Register() {
     setBusy(true);
     setError("");
     try {
-      await register(name, email, password);
+      await register({ name, studentId, email, password });
       navigate(location.state?.from || "/events", { replace: true });
     } catch (err) {
       setError(err.message);
@@ -36,6 +38,7 @@ export default function Register() {
           <span>Full name</span>
           <input required maxLength={100} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
+        <StudentIdInput value={studentId} onChange={setStudentId} />
         <label className="field">
           <span>Email</span>
           <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />

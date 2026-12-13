@@ -1,15 +1,170 @@
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
+import Notification from "../models/Notification.js";
 import Registration from "../models/Registration.js";
-import { assertCanManage, requireAuth, requireRole } from "../auth.js";
+import User from "../models/User.js";
+import { assertCanManage, requireAuth, requireRole, signToken } from "../auth.js";
 import { HttpError, asyncHandler } from "../errors.js";
-import { isObjectId } from "../validate.js";
-import { clubDto, eventDto, userDto } from "../serialize.js";
+import {
+  changePasswordSchema,
+  isObjectId,
+  notificationSettingsSchema,
+  parse,
+  profileSchema,
+} from "../validate.js";
+import { accountDto, clubDto, eventDto, notificationDto } from "../serialize.js";
+import { notifySafely } from "../notify.js";
+import { formatWhen } from "../dates.js";
 
 const router = Router();
 
-router.get("/", requireAuth, (req, res) => res.json(userDto(req.user)));
+router.get("/", requireAuth, (req, res) => res.json(accountDto(req.user)));
+
+async function assertPassword(user, password, message) {
+  if (!password || !(await bcrypt.compare(password, user.password))) throw new HttpError(400, message);
+}
+
+// Name, email and student ID.
+router.put(
+  "/profile",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { name, email, studentId, currentPassword } = parse(profileSchema, req.body);
+    const user = req.user;
+    const emailChanged = email !== user.email;
+
+    if (emailChanged) {
+      await assertPassword(user, currentPassword, "Enter your current password to change your email");
+      if (await User.exists({ email, _id: { $ne: user._id } })) {
+        throw new HttpError(409, "That email is already registered");
+      }
+    }
+    if (!studentId && (user.role === "STUDENT" || user.studentId)) {
+      throw new HttpError(400, "Student ID is required");
+    }
+    if (studentId && studentId !== user.studentId && (await User.exists({ studentId, _id: { $ne: user._id } }))) {
+      throw new HttpError(409, "That student ID is already registered");
+    }
+
+    const oldEmail = user.email;
+    user.name = name;
+    user.email = email;
+    if (studentId) user.studentId = studentId;
+    await user.save();
+    if (emailChanged) {
+      await notifySafely([user._id], {
+        type: "security",
+        title: "Your email was changed",
+        body: `Your account email changed from ${oldEmail} to ${email}. If this was not you, change your password now.`,
+        link: "/settings",
+      });
+    }
+    res.json(accountDto(user));
+  })
+);
+
+router.put(
+  "/password",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const { currentPassword, newPassword } = parse(changePasswordSchema, req.body);
+    const user = req.user;
+    await assertPassword(user, currentPassword, "Your current password is not correct");
+    if (await bcrypt.compare(newPassword, user.password)) {
+      throw new HttpError(400, "Choose a new password that is different from the current one");
+    }
+    user.password = await bcrypt.hash(newPassword, 10);
+    // Logs out every other device that still holds an old token.
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+    await user.save();
+    await notifySafely([user._id], {
+      type: "security",
+      title: "Your password was changed",
+      body: "You were logged out on your other devices. If this was not you, contact a CampusHub admin.",
+      link: "/settings",
+    });
+    res.json({ token: signToken(user), user: accountDto(user) });
+  })
+);
+
+router.put(
+  "/notification-settings",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const settings = parse(notificationSettingsSchema, req.body);
+    for (const [key, on] of Object.entries(settings)) req.user.notificationSettings[key] = on;
+    await req.user.save();
+    res.json(accountDto(req.user));
+  })
+);
+
+/** Adds a one-off reminder for each of the user's events starting in the next 24 hours. */
+async function addReminders(user) {
+  if (user.notificationSettings?.reminders === false) return;
+  const now = new Date();
+  const soon = new Date(now.getTime() + 24 * 3600 * 1000);
+  const registrations = await Registration.find({ user: user._id }, { event: 1 }).lean();
+  if (registrations.length === 0) return;
+  const events = await Event.find(
+    { _id: { $in: registrations.map((r) => r.event) }, eventDate: { $gt: now, $lte: soon } },
+    { title: 1, eventDate: 1, venue: 1 }
+  ).lean();
+  for (const event of events) {
+    await Notification.updateOne(
+      { user: user._id, key: `reminder:${event._id}` },
+      {
+        $setOnInsert: {
+          type: "reminder",
+          title: `Reminder: ${event.title} is coming up`,
+          body: `${formatWhen(event.eventDate)} at ${event.venue}.`,
+          link: `/events/${event._id}`,
+          read: false,
+        },
+      },
+      { upsert: true }
+    ).catch((err) => {
+      if (err.code !== 11000) throw err; // another request made it at the same moment
+    });
+  }
+}
+
+router.get(
+  "/notifications",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    await addReminders(req.user);
+    const [list, unread] = await Promise.all([
+      Notification.find({ user: req.user._id, hidden: { $ne: true } }).sort({ createdAt: -1, _id: -1 }).limit(50).lean(),
+      Notification.countDocuments({ user: req.user._id, read: false, hidden: { $ne: true } }),
+    ]);
+    res.json({ unread, list: list.map(notificationDto) });
+  })
+);
+
+// Mark some notifications read ({ ids: [...] }), or all of them when no ids are sent.
+router.post(
+  "/notifications/read",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter(isObjectId).slice(0, 100) : null;
+    const filter = { user: req.user._id, read: false };
+    if (ids) filter._id = { $in: ids };
+    await Notification.updateMany(filter, { $set: { read: true } });
+    res.status(204).end();
+  })
+);
+
+router.delete(
+  "/notifications",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    await Notification.deleteMany({ user: req.user._id, key: { $exists: false } });
+    await Notification.updateMany({ user: req.user._id, key: { $exists: true } }, { $set: { hidden: true, read: true } });
+    res.status(204).end();
+  })
+);
 
 router.get(
   "/events",
@@ -56,7 +211,7 @@ router.get(
 
     const registrations = await Registration.find({ event: event._id })
       .sort({ createdAt: 1 })
-      .populate("user", "name email")
+      .populate("user", "name email studentId")
       .lean();
 
     // One column per question; answers to questions that were later removed keep their own column.
@@ -81,7 +236,7 @@ router.get(
           userId: String(r.user._id),
           name: r.user.name,
           email: r.user.email,
-          studentId: r.studentId || "",
+          studentId: r.studentId || r.user.studentId || "",
           registeredAt: new Date(r.createdAt).toISOString(),
           answers: Object.fromEntries((r.answers ?? []).map((a) => [String(a.field), a.value])),
         })),

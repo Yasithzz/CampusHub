@@ -1,6 +1,8 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
+import { initials } from "../utils";
 import { useAuth } from "../auth-context";
 import Logo from "./Logo";
+import NotificationBell from "./NotificationBell";
 
 const linkClass = ({ isActive }) => (isActive ? "nav-link active" : "nav-link");
 
@@ -52,7 +54,14 @@ export default function Navbar() {
         <div className="auth-area">
           {user ? (
             <>
-              <span className="who">{user.name}</span>
+              <NotificationBell key={user.id} />
+              <Link to="/settings" className="who" title="Account settings">
+                <span className="who-avatar" aria-hidden="true">
+                  {initials(user.name)}
+                </span>
+                <span className="who-name">{user.name}</span>
+                <span className="sr-only">, account settings</span>
+              </Link>
               <button type="button" className="btn btn-ghost btn-small" onClick={handleLogout}>
                 Log out
               </button>

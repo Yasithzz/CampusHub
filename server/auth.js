@@ -11,7 +11,7 @@ const getSecret = () => {
 };
 
 export const signToken = (user) =>
-  jwt.sign({ sub: String(user._id), role: user.role }, getSecret(), { expiresIn: "7d" });
+  jwt.sign({ sub: String(user._id), role: user.role, v: user.tokenVersion ?? 0 }, getSecret(), { expiresIn: "7d" });
 
 /** Attaches req.user (a User document) when a valid Bearer token is sent, otherwise null. */
 export const authOptional = asyncHandler(async (req, res, next) => {
@@ -20,7 +20,9 @@ export const authOptional = asyncHandler(async (req, res, next) => {
   if (header.startsWith("Bearer ")) {
     try {
       const payload = jwt.verify(header.slice(7), getSecret());
-      req.user = await User.findById(payload.sub);
+      const user = await User.findById(payload.sub);
+      // A token from before the last password change no longer counts.
+      req.user = user && (payload.v ?? 0) === (user.tokenVersion ?? 0) ? user : null;
     } catch {
       req.user = null;
     }

@@ -37,14 +37,14 @@ export default function AdminUsers() {
   const shown = (users ?? []).filter(
     (u) =>
       (!roleFilter || u.role === roleFilter) &&
-      words.every((w) => u.name.toLowerCase().includes(w) || u.email.toLowerCase().includes(w))
+      words.every((w) => [u.name, u.email, u.studentId].some((v) => v.toLowerCase().includes(w)))
   );
 
   return (
     <>
       <header className="page-head">
         <h1>Users</h1>
-        <p className="lead">Find people by name or email and choose what they can do.</p>
+        <p className="lead">Find people by name, email or student ID and choose what they can do.</p>
       </header>
       <Notice>{error}</Notice>
       <Notice type="success">{notice}</Notice>
@@ -57,7 +57,7 @@ export default function AdminUsers() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Type a name or email"
+              placeholder="Type a name, email or student ID"
               autoFocus
             />
           </label>
@@ -97,6 +97,7 @@ export default function AdminUsers() {
                   <tr>
                     <th>Name</th>
                     <th>Email</th>
+                    <th>Student ID</th>
                     <th>Role</th>
                   </tr>
                 </thead>
@@ -113,6 +114,7 @@ export default function AdminUsers() {
                         </span>
                       </td>
                       <td>{u.email}</td>
+                      <td>{u.studentId || <span className="muted">—</span>}</td>
                       <td>
                         <select
                           aria-label={`Role for ${u.name}`}

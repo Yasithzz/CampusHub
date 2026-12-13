@@ -11,6 +11,8 @@ const LABELS = {
   email: "Email",
   studentId: "Student ID",
   password: "Password",
+  currentPassword: "Current password",
+  newPassword: "New password",
   description: "Description",
   contactEmail: "Contact email",
   coverImageId: "Cover image",
@@ -54,11 +56,51 @@ export function parse(schema, data) {
   return result.data;
 }
 
+const nameSchema = z.string().trim().min(1, "Name is required").max(100);
+const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email").max(200);
+const passwordSchema = (what) =>
+  z.string().min(6, `${what} must be at least 6 characters`).max(100, `${what} can be at most 100 characters`);
+
+export const STUDENT_ID_PATTERN = /^[A-Za-z0-9/]+$/;
+
+const studentIdSchema = z
+  .string({ required_error: "Student ID is required" })
+  .trim()
+  .min(1, "Student ID is required")
+  .max(30, "Student ID can be at most 30 characters")
+  .regex(STUDENT_ID_PATTERN, "Student ID can only contain letters, numbers and /")
+  .transform((id) => id.toUpperCase());
+
 export const registerSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(100),
-  email: z.string().trim().toLowerCase().email("Enter a valid email").max(200),
-  password: z.string().min(6, "Password must be at least 6 characters").max(100),
+  name: nameSchema,
+  studentId: studentIdSchema,
+  email: emailSchema,
+  password: passwordSchema("Password"),
 });
+
+export const profileSchema = z.object({
+  name: nameSchema,
+  email: emailSchema,
+  // Empty means "no student ID" (allowed only for admin accounts).
+  studentId: z.union([z.literal(""), studentIdSchema]).optional().default(""),
+  // Needed only when the email changes.
+  currentPassword: z.string().max(100).optional(),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required").max(100),
+  newPassword: passwordSchema("New password"),
+});
+
+export const notificationSettingsSchema = z
+  .object({
+    newEvents: z.boolean(),
+    eventUpdates: z.boolean(),
+    registrations: z.boolean(),
+    reminders: z.boolean(),
+    clubActivity: z.boolean(),
+  })
+  .partial();
 
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().min(1, "Email is required"),
@@ -134,16 +176,9 @@ export const registrationWindowSchema = z
   .refine((d) => d.closeNow || d.registrationDeadline, { message: "Choose when registration should close" });
 
 // Student IDs: letters, numbers and forward slashes only (e.g. IT21004567 or 2021/CS/045).
-export const STUDENT_ID_PATTERN = /^[A-Za-z0-9/]+$/;
-
 export const answersSchema = z.object({
-  studentId: z
-    .string({ required_error: "Student ID is required" })
-    .trim()
-    .min(1, "Student ID is required")
-    .max(30, "Student ID can be at most 30 characters")
-    .regex(STUDENT_ID_PATTERN, "Student ID can only contain letters, numbers and /")
-    .transform((id) => id.toUpperCase()),
+  // Only for older accounts that were created before student IDs were collected.
+  studentId: studentIdSchema.optional(),
   answers: z.record(z.string(), z.union([z.string(), z.number()])).optional().default({}),
 });
 

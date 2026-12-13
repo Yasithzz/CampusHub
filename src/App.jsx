@@ -14,6 +14,7 @@ import AdminUsers from "./pages/AdminUsers";
 import EventDetail from "./pages/EventDetail";
 import ClubDetail from "./pages/ClubDetail";
 import EventRegistrations from "./pages/EventRegistrations";
+import Settings from "./pages/Settings";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -42,6 +43,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MySpace />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute>
+                <Settings />
               </ProtectedRoute>
             }
           />

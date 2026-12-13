@@ -8,14 +8,16 @@ A full-stack platform where university students discover campus events, join clu
 
 ## Features
 
-- Sign up / log in (JWT, passwords hashed with bcrypt)
+- Sign up / log in (JWT, passwords hashed with bcrypt). Students give their student ID (letters, numbers and `/`) when they sign up
+- Account settings for every role: change name, email, student ID and password (changing the password logs out other devices)
+- Notifications: a bell in the top bar with an unread count, pop-up alerts for new ones, and settings to turn each kind off. Sent for new club events, event time / venue changes, cancellations, more time to register, registration confirmations, reminders a day before, full events (club admins), new clubs (super admins), role changes and account changes
 - Three roles: **Student**, **Club admin**, **Super admin** (role-based access control)
 - Browse and search events, filter by club, see how many seats are left
 - Register for / cancel an event: seat limits are enforced with an atomic update, so two people can never take the last seat, and nobody can register twice (unique index)
 - Join / leave clubs
 - Club admins: create clubs, create / edit / delete events, view attendee lists
 - Super admin: promote students to club admin
-- Integration tests (16) that run the real API against a real MongoDB, run in CI
+- Integration tests (23) that run the real API against a real MongoDB, run in CI
 
 ## Project structure
 
@@ -104,7 +106,13 @@ Every `git push` to `main` redeploys automatically.
 |--------|------|--------|-------------|
 | POST | `/api/auth/register` | public | Create a student account |
 | POST | `/api/auth/login` | public | Log in, returns a JWT |
-| GET | `/api/me` | logged in | Current user |
+| GET | `/api/me` | logged in | Current user, with notification settings |
+| PUT | `/api/me/profile` | logged in | Change name, email (needs the current password) and student ID |
+| PUT | `/api/me/password` | logged in | Change password; returns a new token |
+| PUT | `/api/me/notification-settings` | logged in | Turn kinds of notification on or off |
+| GET | `/api/me/notifications` | logged in | Latest notifications and the unread count |
+| POST | `/api/me/notifications/read` | logged in | Mark some (`{ ids }`) or all as read |
+| DELETE | `/api/me/notifications` | logged in | Clear the list |
 | GET | `/api/me/events` | logged in | Events I registered for |
 | GET | `/api/me/clubs` | logged in | Clubs I joined |
 | GET | `/api/me/managed/clubs` | club admin | Clubs I manage |
@@ -129,13 +137,14 @@ Send the token as `Authorization: Bearer <token>`.
 
 ## Data model (MongoDB collections)
 
-- `users`: name, email (unique), password hash, role
+- `users`: name, email (unique), studentId, password hash, role, tokenVersion, notificationSettings
 - `clubs`: name, nameLower (unique), description, admin → user, members → [user]
 - `clubs` also hold: contactEmail, coverImage → image, gallery → [{ image, caption, event }]
 - `events`: title, description, eventDate, venue, capacity, seatsLeft, registrationDeadline, image → image, fields (the extra registration questions), club → club
-- `registrations`: event → event, user → user, answers, createdAt (unique on event + user)
+- `registrations`: event → event, user → user, studentId, answers, createdAt (unique on event + user)
+- `notifications`: user → user, type, title, body, link, read (removed after 90 days)
 - `images`: the picture bytes and type. Pictures are stored in MongoDB, so no extra storage service is needed (the browser shrinks them before upload)
 
 ## Ideas for next steps
 
-Email confirmations, QR-code check-in, announcements per club, Docker image, rate limiting on login.
+Email notifications, QR-code check-in, announcements per club, Docker image, rate limiting on login.

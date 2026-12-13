@@ -1,11 +1,13 @@
 import { Router } from "express";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
+import User from "../models/User.js";
 import { assertCanManage, requireAuth, requireRole } from "../auth.js";
 import { HttpError, asyncHandler } from "../errors.js";
 import { clubSchema, clubUpdateSchema, galleryItemSchema, isObjectId, parse } from "../validate.js";
 import { clubDto, galleryItemDto } from "../serialize.js";
 import { assertImage, deleteImages } from "../images.js";
+import { notifySafely } from "../notify.js";
 
 const router = Router();
 const MAX_GALLERY = 100;
@@ -69,6 +71,18 @@ router.post(
       admin: req.user._id,
       members: [req.user._id],
     });
+    if (req.user.role === "CLUB_ADMIN") {
+      const superAdmins = await User.find({ role: "SUPER_ADMIN" }, { _id: 1 }).lean();
+      await notifySafely(
+        superAdmins.map((u) => u._id),
+        {
+          type: "club_created",
+          title: `New club: ${club.name}`,
+          body: `${req.user.name} created this club.`,
+          link: `/clubs/${club._id}`,
+        }
+      );
+    }
     res.status(201).json(await clubDetail(club._id, req.user));
   })
 );

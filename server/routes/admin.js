@@ -4,6 +4,7 @@ import { requireRole } from "../auth.js";
 import { HttpError, asyncHandler } from "../errors.js";
 import { isObjectId, parse, roleSchema } from "../validate.js";
 import { userDto } from "../serialize.js";
+import { notifySafely } from "../notify.js";
 
 const router = Router();
 
@@ -25,9 +26,22 @@ router.put(
     if (String(req.user._id) === req.params.id) {
       throw new HttpError(400, "You cannot change your own role");
     }
-    const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true });
-    if (!user) throw new HttpError(404, "User not found");
-    res.json(userDto(user));
+    const before = await User.findByIdAndUpdate(req.params.id, { role });
+    if (!before) throw new HttpError(404, "User not found");
+    const user = { ...before.toObject(), role };
+    if (before.role === role) return res.json(userDto(user));
+    const what = {
+      STUDENT: "Student. You can register for events and join clubs.",
+      CLUB_ADMIN: "Club admin. You can now create and manage your own club from the Manage page.",
+      SUPER_ADMIN: "Super admin. You can now manage every club and all users.",
+    }[role];
+    await notifySafely([user._id], {
+      type: "role_changed",
+      title: "Your account role changed",
+      body: `${req.user.name} made you a ${what}`,
+      link: role === "STUDENT" ? "/me" : "/manage",
+    });
+    return res.json(userDto(user));
   })
 );
 

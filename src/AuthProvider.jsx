@@ -23,11 +23,22 @@ export default function AuthProvider({ children }) {
     return data.user;
   }, []);
 
-  const register = useCallback(async (name, email, password) => {
-    const data = await api.post("/auth/register", { name, email, password });
+  const register = useCallback(async ({ name, studentId, email, password }) => {
+    const data = await api.post("/auth/register", { name, studentId, email, password });
     setToken(data.token);
     setUser(data.user);
     return data.user;
+  }, []);
+
+  // Re-read the account after something on the server changed it.
+  const refresh = useCallback(async () => {
+    setUser(await api.get("/me"));
+  }, []);
+
+  // Use an account the server just sent back, and a new token when it gave one.
+  const updateAccount = useCallback((account, token) => {
+    if (token) setToken(token);
+    setUser(account);
   }, []);
 
   const logout = useCallback(() => {
@@ -36,8 +47,8 @@ export default function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout }),
-    [user, loading, login, register, logout]
+    () => ({ user, loading, login, register, refresh, updateAccount, logout }),
+    [user, loading, login, register, refresh, updateAccount, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

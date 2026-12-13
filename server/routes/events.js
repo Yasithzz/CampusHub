@@ -10,6 +10,8 @@ import { answersSchema, eventSchema, isObjectId, parse, registrationWindowSchema
 import { eventDto, registrationDeadlineOf } from "../serialize.js";
 import { assertImage, deleteImages } from "../images.js";
 import { findClubOr404 } from "./clubs.js";
+import { notifySafely } from "../notify.js";
+import { formatWhen } from "../dates.js";
 
 const router = Router();
 
@@ -35,6 +37,11 @@ const toFields = (fields) =>
   }));
 
 const emailCheck = z.string().email();
+
+const registeredUsers = async (eventId) =>
+  (await Registration.find({ event: eventId }, { user: 1 }).lean()).map((r) => r.user);
+
+const othersThan = (ids, user) => ids.filter((id) => String(id) !== String(user._id));
 
 /** Checks a student's answers against the event's questions and returns what to store. */
 function checkAnswers(fields, answers) {
@@ -107,6 +114,12 @@ router.post(
       club: club._id,
       seatsLeft: data.capacity,
     });
+    await notifySafely(othersThan(club.members, req.user), {
+      type: "new_event",
+      title: `New event from ${club.name}: ${event.title}`,
+      body: `${formatWhen(event.eventDate)} at ${event.venue}. Registration closes ${formatWhen(event.registrationDeadline)}.`,
+      link: `/events/${event._id}`,
+    });
     res.status(201).json(eventDto(await withClub(event._id)));
   })
 );
@@ -147,6 +160,19 @@ router.put(
     );
     if (!updated) throw new HttpError(409, "This event just changed. Please try again");
     if (changes.image && oldImage) await deleteImages([oldImage]);
+
+    // Tell the people who registered when the time or place moves.
+    const moved = [];
+    if (data.eventDate.getTime() !== event.eventDate.getTime()) moved.push(`New date and time: ${formatWhen(data.eventDate)}.`);
+    if (data.venue !== event.venue) moved.push(`New venue: ${data.venue}.`);
+    if (moved.length > 0) {
+      await notifySafely(othersThan(await registeredUsers(event._id), req.user), {
+        type: "event_changed",
+        title: `${data.title} has changed`,
+        body: moved.join(" "),
+        link: `/events/${event._id}`,
+      });
+    }
     res.json(eventDto(await withClub(event._id)));
   })
 );
@@ -173,6 +199,21 @@ router.put(
       deadline = registrationDeadline;
     }
     await Event.updateOne({ _id: event._id }, { $set: { registrationDeadline: deadline } });
+
+    // Club members who have not registered yet hear that they have more time.
+    if (!closeNow && deadline > new Date(registrationDeadlineOf(event)) && event.seatsLeft > 0) {
+      const club = await Club.findById(event.club, { name: 1, members: 1 }).lean();
+      const registered = new Set((await registeredUsers(event._id)).map(String));
+      await notifySafely(
+        othersThan(club?.members ?? [], req.user).filter((id) => !registered.has(String(id))),
+        {
+          type: "registration_extended",
+          title: `More time to register for ${event.title}`,
+          body: `Registration is now open until ${formatWhen(deadline)}.`,
+          link: `/events/${event._id}`,
+        }
+      );
+    }
     res.json(eventDto(await withClub(event._id)));
   })
 );
@@ -182,7 +223,16 @@ router.delete(
   requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     const event = await findEventOr404(req.params.id);
-    assertCanManage(req.user, await findClubOr404(String(event.club)));
+    const club = await findClubOr404(String(event.club));
+    assertCanManage(req.user, club);
+    if (event.eventDate.getTime() > Date.now()) {
+      await notifySafely(othersThan(await registeredUsers(event._id), req.user), {
+        type: "event_cancelled",
+        title: `${event.title} was cancelled`,
+        body: `${club.name} cancelled the event planned for ${formatWhen(event.eventDate)}.`,
+        link: `/clubs/${club._id}`,
+      });
+    }
     await Registration.deleteMany({ event: event._id });
     await event.deleteOne();
     await deleteImages([event.image]);
@@ -211,7 +261,13 @@ router.post(
     if (await Registration.exists({ event: event._id, user: req.user._id })) {
       throw new HttpError(409, "You are already registered for this event");
     }
-    const { studentId, answers } = parse(answersSchema, req.body);
+    const body = parse(answersSchema, req.body);
+    const studentId = req.user.studentId || body.studentId;
+    if (!studentId) throw new HttpError(400, "Student ID is required");
+    if (!req.user.studentId && (await User.exists({ studentId, _id: { $ne: req.user._id } }))) {
+      throw new HttpError(409, "That student ID is already registered");
+    }
+    const { answers } = body;
     const stored = checkAnswers(event.fields ?? [], answers);
 
     // Take a seat atomically: the update only matches while seats remain.
@@ -230,8 +286,23 @@ router.post(
       }
       throw err;
     }
-    // Remember it so the next registration form is filled in already.
-    if (req.user.studentId !== studentId) {
+    await notifySafely([req.user._id], {
+      type: "registered",
+      title: `You're registered for ${event.title}`,
+      body: `${formatWhen(event.eventDate)} at ${event.venue}.`,
+      link: `/events/${event._id}`,
+    });
+    if (taken.seatsLeft === 1) {
+      const club = await Club.findById(event.club, { admin: 1 }).lean();
+      await notifySafely([club?.admin], {
+        type: "event_full",
+        title: `${event.title} is full`,
+        body: `All ${event.capacity} places are taken. You can raise the maximum registrations if you have room.`,
+        link: `/manage/events/${event._id}/registrations`,
+      });
+    }
+    // An older account without a student ID keeps the one it just gave.
+    if (!req.user.studentId) {
       await User.updateOne({ _id: req.user._id }, { $set: { studentId } });
     }
     res.status(204).end();

@@ -1,3 +1,5 @@
+import { NOTIFICATION_SETTINGS } from "./notify.js";
+
 // Turn database documents into the JSON shapes the frontend expects.
 const idOf = (value) => String(value?._id ?? value);
 
@@ -7,6 +9,24 @@ export const userDto = (u) => ({
   email: u.email,
   role: u.role,
   studentId: u.studentId || "",
+});
+
+/** The signed-in user's own account, with their settings. */
+export const accountDto = (u) => ({
+  ...userDto(u),
+  notificationSettings: Object.fromEntries(
+    NOTIFICATION_SETTINGS.map((key) => [key, u.notificationSettings?.[key] !== false])
+  ),
+});
+
+export const notificationDto = (n) => ({
+  id: String(n._id),
+  type: n.type,
+  title: n.title,
+  body: n.body || "",
+  link: n.link || "",
+  read: Boolean(n.read),
+  createdAt: new Date(n.createdAt).toISOString(),
 });
 
 const idOrNull = (value) => (value ? idOf(value) : null);
