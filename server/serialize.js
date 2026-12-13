@@ -8,24 +8,56 @@ export const userDto = (u) => ({
   role: u.role,
 });
 
+const idOrNull = (value) => (value ? idOf(value) : null);
+const iso = (date) => new Date(date).toISOString();
+
 export const clubDto = (club, currentUser) => ({
   id: String(club._id),
   name: club.name,
   description: club.description || "",
+  contactEmail: club.contactEmail || "",
+  coverImageId: idOrNull(club.coverImage),
   adminId: idOf(club.admin),
   adminName: club.admin?.name ?? "",
   memberCount: club.members.length,
   member: Boolean(currentUser) && club.members.some((m) => String(m) === String(currentUser._id)),
 });
 
+/** Registration is open until the deadline (or, for older events without one, until the event starts). */
+export const registrationDeadlineOf = (event) => event.registrationDeadline ?? event.eventDate;
+
+export const isRegistrationOpen = (event, now = Date.now()) =>
+  now < new Date(registrationDeadlineOf(event)).getTime() && now < new Date(event.eventDate).getTime();
+
+export const fieldDto = (f) => ({
+  id: String(f._id),
+  label: f.label,
+  type: f.type,
+  required: Boolean(f.required),
+  options: f.options ?? [],
+});
+
 export const eventDto = (event) => ({
   id: String(event._id),
   title: event.title,
   description: event.description || "",
-  eventDate: new Date(event.eventDate).toISOString(),
+  eventDate: iso(event.eventDate),
   venue: event.venue,
   capacity: event.capacity,
   registeredCount: event.capacity - event.seatsLeft,
+  registrationDeadline: iso(registrationDeadlineOf(event)),
+  registrationOpen: isRegistrationOpen(event),
+  imageId: idOrNull(event.image),
+  fields: (event.fields ?? []).map(fieldDto),
   clubId: idOf(event.club),
   clubName: event.club?.name ?? "",
+});
+
+export const galleryItemDto = (item, eventTitles = new Map()) => ({
+  id: String(item._id),
+  imageId: idOf(item.image),
+  caption: item.caption || "",
+  eventId: idOrNull(item.event),
+  eventTitle: item.event ? eventTitles.get(String(item.event)) ?? "" : "",
+  createdAt: iso(item.createdAt ?? Date.now()),
 });

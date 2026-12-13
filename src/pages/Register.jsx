@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth-context";
 import Notice from "../components/Notice";
 
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,7 +19,7 @@ export default function Register() {
     setError("");
     try {
       await register(name, email, password);
-      navigate("/events", { replace: true });
+      navigate(location.state?.from || "/events", { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -49,7 +50,10 @@ export default function Register() {
         </button>
       </form>
       <p className="auth-switch">
-        Already have an account? <Link to="/login">Log in</Link>
+        Already have an account?{" "}
+        <Link to="/login" state={location.state}>
+          Log in
+        </Link>
       </p>
     </div>
   );

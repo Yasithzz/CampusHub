@@ -126,12 +126,20 @@ export default function Events() {
           const registered = myIds.has(event.id);
           const past = isPast(event.eventDate);
           const full = event.registeredCount >= event.capacity;
+          const canRegister = user && !registered && !past && !full && event.registrationOpen;
           return (
             <EventRow key={event.id} event={event}>
-              {!user && (
-                <Link to="/login" state={{ from: "/events" }} className="btn btn-ghost btn-small">
-                  Log in to register
+              {registered && <span className="badge badge-open">You're registered</span>}
+              {canRegister ? (
+                <Link to={`/events/${event.id}`} className="btn btn-primary btn-small">
+                  Register
                 </Link>
+              ) : (
+                !registered && (
+                  <Link to={`/events/${event.id}`} className="btn btn-ghost btn-small">
+                    View details
+                  </Link>
+                )
               )}
               {user && registered && (
                 <button
@@ -142,18 +150,6 @@ export default function Events() {
                   }
                 >
                   Cancel registration
-                </button>
-              )}
-              {user && !registered && !past && (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-small"
-                  disabled={full}
-                  onClick={() =>
-                    act(() => api.post(`/events/${event.id}/register`), "You're registered.")
-                  }
-                >
-                  {full ? "Full" : "Register"}
                 </button>
               )}
             </EventRow>

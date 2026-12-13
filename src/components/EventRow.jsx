@@ -1,4 +1,6 @@
-import { isPast } from "../utils";
+import { Link } from "react-router-dom";
+import { imageUrl } from "../api";
+import { formatShort, isPast } from "../utils";
 
 export default function EventRow({ event, children }) {
   const date = new Date(event.eventDate);
@@ -9,21 +11,29 @@ export default function EventRow({ event, children }) {
     ? { label: "Finished", tone: "muted" }
     : left === 0
       ? { label: "Full", tone: "full" }
-      : percent >= 85
-        ? { label: "Few seats left", tone: "hot" }
-        : null;
+      : !event.registrationOpen
+        ? { label: "Registration closed", tone: "closed" }
+        : percent >= 85
+          ? { label: "Few seats left", tone: "hot" }
+          : null;
+  const link = `/events/${event.id}`;
 
   return (
-    <article className={past ? "event-row past" : "event-row"}>
-      <div className="date-block" aria-hidden="true">
-        <span className="date-day">{date.getDate()}</span>
-        <span className="date-month">{date.toLocaleString([], { month: "short" })}</span>
-        <span className="date-weekday">{date.toLocaleDateString([], { weekday: "short" })}</span>
-      </div>
+    <article className={`event-row${past ? " past" : ""}${event.imageId ? " with-image" : ""}`}>
+      <Link to={link} className={event.imageId ? "event-media has-image" : "event-media"} tabIndex={-1} aria-hidden="true">
+        {event.imageId && <img src={imageUrl(event.imageId)} alt="" loading="lazy" />}
+        <span className="date-block">
+          <span className="date-day">{date.getDate()}</span>
+          <span className="date-month">{date.toLocaleString([], { month: "short" })}</span>
+          <span className="date-weekday">{date.toLocaleDateString([], { weekday: "short" })}</span>
+        </span>
+      </Link>
 
       <div className="event-main">
         <div className="event-title">
-          <h3>{event.title}</h3>
+          <h3>
+            <Link to={link}>{event.title}</Link>
+          </h3>
           {status && <span className={`badge badge-${status.tone}`}>{status.label}</span>}
         </div>
         <p className="event-meta">
@@ -42,6 +52,9 @@ export default function EventRow({ event, children }) {
           <small>
             {past ? "Finished" : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
           </small>
+          {!past && event.registrationOpen && (
+            <small className="seats-deadline">Registration closes {formatShort(event.registrationDeadline)}</small>
+          )}
         </div>
         {children && <div className="event-actions">{children}</div>}
       </div>

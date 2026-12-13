@@ -7,6 +7,7 @@ import meRoutes from "./routes/me.js";
 import clubRoutes from "./routes/clubs.js";
 import eventRoutes from "./routes/events.js";
 import adminRoutes from "./routes/admin.js";
+import imageRoutes from "./routes/images.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -35,6 +36,7 @@ app.use("/api/me", meRoutes);
 app.use("/api/clubs", clubRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/images", imageRoutes);
 
 app.use("/api", (req, res) => res.status(404).json({ message: "Not found" }));
 app.use(errorHandler);

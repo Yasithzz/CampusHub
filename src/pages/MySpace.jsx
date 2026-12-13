@@ -62,7 +62,7 @@ export default function MySpace() {
       <ul className="plain-list">
         {clubs?.map((club) => (
           <li key={club.id}>
-            <Link to={`/events?club=${club.id}`}>{club.name}</Link>
+            <Link to={`/clubs/${club.id}`}>{club.name}</Link>
             <span className="muted"> {club.memberCount} members</span>
           </li>
         ))}

@@ -1,5 +1,15 @@
 import mongoose from "mongoose";
 
+export const FIELD_TYPES = ["text", "textarea", "number", "email", "phone", "select"];
+
+// An extra question the club admin asks everyone who registers for this event.
+const fieldSchema = new mongoose.Schema({
+  label: { type: String, required: true, trim: true, maxlength: 120 },
+  type: { type: String, enum: FIELD_TYPES, default: "text" },
+  required: { type: Boolean, default: false },
+  options: [{ type: String, maxlength: 100 }],
+});
+
 const eventSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 150 },
@@ -10,6 +20,10 @@ const eventSchema = new mongoose.Schema(
     // Seats still available. Registering decrements it atomically, so two people
     // can never take the last seat at the same time.
     seatsLeft: { type: Number, required: true, min: 0 },
+    // Registration closes at this time (older events without it close when they start).
+    registrationDeadline: { type: Date },
+    image: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
+    fields: [fieldSchema],
     club: { type: mongoose.Schema.Types.ObjectId, ref: "Club", required: true },
   },
   { timestamps: true }

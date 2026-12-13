@@ -1,250 +1,126 @@
 import { useCallback, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useLoad } from "../useLoad";
-import { formatDateTime, toInputValue } from "../utils";
-import EventRow from "../components/EventRow";
 import Notice from "../components/Notice";
+import ClubForm from "./manage/ClubForm";
+import ManageEvents from "./manage/ManageEvents";
+import GalleryManager from "./manage/GalleryManager";
 
-const emptyEvent = { id: null, title: "", description: "", eventDate: "", venue: "", capacity: 50 };
+const TABS = [
+  ["events", "Events"],
+  ["profile", "Club details"],
+  ["gallery", "Gallery"],
+];
 
 export default function Manage() {
-  const loadClubsFn = useCallback(() => api.get("/me/managed/clubs"), []);
-  const { data: clubs, error: clubsError, reload: reloadClubs } = useLoad(loadClubsFn);
+  const [params, setParams] = useSearchParams();
+  const loadClubs = useCallback(() => api.get("/me/managed/clubs"), []);
+  const { data: clubs, error: clubsError, reload: reloadClubs } = useLoad(loadClubs);
+  const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState({ type: "success", text: "" });
 
-  const [selected, setSelected] = useState("");
-  const clubId = selected || (clubs?.length ? String(clubs[0].id) : "");
+  const wanted = params.get("club");
+  const club = clubs?.find((c) => c.id === wanted) ?? clubs?.[0] ?? null;
+  const tab = TABS.some(([key]) => key === params.get("tab")) ? params.get("tab") : "events";
 
-  const loadEventsFn = useCallback(
-    () => (clubId ? api.get(`/events?clubId=${clubId}`) : Promise.resolve([])),
-    [clubId]
-  );
-  const { data: eventsData, error: eventsError, reload: reloadEvents } = useLoad(loadEventsFn);
-  const events = eventsData ?? [];
-
-  const [clubForm, setClubForm] = useState({ name: "", description: "" });
-  const [form, setForm] = useState(emptyEvent);
-  const [attendees, setAttendees] = useState(null);
-  const [actionError, setActionError] = useState("");
-  const [notice, setNotice] = useState("");
-  const error = actionError || clubsError || eventsError;
-
-  const report = (message) => {
-    setActionError("");
-    setNotice(message);
+  const notify = useCallback((text, type = "success") => setNotice({ text, type }), []);
+  const go = (changes) => {
+    const next = new URLSearchParams(params);
+    Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+    setParams(next, { replace: true });
+    setNotice({ type: "success", text: "" });
   };
 
-  const createClub = async (e) => {
-    e.preventDefault();
-    try {
-      const club = await api.post("/clubs", clubForm);
-      setClubForm({ name: "", description: "" });
-      setSelected(String(club.id));
-      setForm(emptyEvent);
-      setAttendees(null);
-      reloadClubs();
-      report(`Club "${club.name}" created.`);
-    } catch (err) {
-      setNotice("");
-      setActionError(err.message);
-    }
+  const createClub = async (values) => {
+    const created = await api.post("/clubs", values);
+    setCreating(false);
+    reloadClubs();
+    go({ club: created.id, tab: "events" });
+    notify(`Club "${created.name}" created. Now add its first event.`);
   };
 
-  const saveEvent = async (e) => {
-    e.preventDefault();
-    const payload = {
-      title: form.title,
-      description: form.description,
-      eventDate: new Date(form.eventDate).toISOString(),
-      venue: form.venue,
-      capacity: Number(form.capacity),
-      clubId,
-    };
-    try {
-      if (form.id) await api.put(`/events/${form.id}`, payload);
-      else await api.post("/events", payload);
-      report(form.id ? "Event updated." : "Event created.");
-      setForm(emptyEvent);
-      reloadEvents();
-    } catch (err) {
-      setNotice("");
-      setActionError(err.message);
-    }
+  const saveClub = async (values) => {
+    await api.put(`/clubs/${club.id}`, values);
+    reloadClubs();
+    notify("Club details saved.");
   };
-
-  const removeEvent = async (event) => {
-    if (!window.confirm(`Delete "${event.title}"? Registrations for it will be removed too.`)) return;
-    try {
-      await api.del(`/events/${event.id}`);
-      report("Event deleted.");
-      if (attendees?.event.id === event.id) setAttendees(null);
-      if (form.id === event.id) setForm(emptyEvent);
-      reloadEvents();
-    } catch (err) {
-      setNotice("");
-      setActionError(err.message);
-    }
-  };
-
-  const showAttendees = async (event) => {
-    try {
-      const list = await api.get(`/me/managed/events/${event.id}/registrations`);
-      setAttendees({ event, list });
-    } catch (err) {
-      setActionError(err.message);
-    }
-  };
-
-  const edit = (event) => {
-    setForm({
-      id: event.id,
-      title: event.title,
-      description: event.description || "",
-      eventDate: toInputValue(event.eventDate),
-      venue: event.venue,
-      capacity: event.capacity,
-    });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
   return (
     <>
-      <h1>Manage your clubs</h1>
-      <Notice>{error}</Notice>
-      <Notice type="success">{notice}</Notice>
-
-      {clubs === null && !error && <p className="empty">Loading…</p>}
-
-      <details className="panel" open={clubs?.length === 0}>
-        <summary>Create a new club</summary>
-        <form onSubmit={createClub}>
-          <label className="field">
-            <span>Club name</span>
-            <input required maxLength={100} value={clubForm.name} onChange={(e) => setClubForm({ ...clubForm, name: e.target.value })} />
-          </label>
-          <label className="field">
-            <span>Description</span>
-            <textarea rows={3} maxLength={2000} value={clubForm.description} onChange={(e) => setClubForm({ ...clubForm, description: e.target.value })} />
-          </label>
-          <button type="submit" className="btn btn-primary">
-            Create club
+      <header className="page-head page-head-row">
+        <div>
+          <h1>Manage clubs</h1>
+          <p className="lead">Create events, decide what to ask students, and keep your club page up to date.</p>
+        </div>
+        {clubs?.length > 0 && !creating && (
+          <button type="button" className="btn btn-ghost" onClick={() => setCreating(true)}>
+            + New club
           </button>
-        </form>
-      </details>
+        )}
+      </header>
 
-      {clubs?.length > 0 && (
+      <Notice>{clubsError}</Notice>
+      <Notice type={notice.type}>{notice.text}</Notice>
+      {clubs === null && !clubsError && <p className="empty">Loading…</p>}
+
+      {(creating || clubs?.length === 0) && (
+        <section className="panel">
+          <h2 className="panel-title">Create a new club</h2>
+          <p className="muted">All fields are required. You can change them later under “Club details”.</p>
+          <ClubForm
+            submitLabel="Create club"
+            onSubmit={createClub}
+            onCancel={clubs?.length ? () => setCreating(false) : null}
+          />
+        </section>
+      )}
+
+      {club && (
         <>
-          <label className="field club-select">
-            <span>Club</span>
-            <select
-              value={clubId}
-              onChange={(e) => {
-                setSelected(e.target.value);
-                setForm(emptyEvent);
-                setAttendees(null);
-              }}
-            >
-              {clubs.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <section className="panel" aria-labelledby="event-form-title">
-            <h2 id="event-form-title" className="panel-title">
-              {form.id ? "Edit event" : "New event"}
-            </h2>
-            <form onSubmit={saveEvent}>
-              <label className="field">
-                <span>Title</span>
-                <input required maxLength={150} value={form.title} onChange={set("title")} />
+          <div className="manage-bar">
+            {clubs.length > 1 ? (
+              <label className="field club-select">
+                <span>Club</span>
+                <select value={club.id} onChange={(e) => go({ club: e.target.value })}>
+                  {clubs.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <label className="field">
-                <span>Description</span>
-                <textarea rows={3} maxLength={2000} value={form.description} onChange={set("description")} />
-              </label>
-              <div className="field-row">
-                <label className="field">
-                  <span>Date and time</span>
-                  <input type="datetime-local" required value={form.eventDate} onChange={set("eventDate")} />
-                </label>
-                <label className="field">
-                  <span>Venue</span>
-                  <input required maxLength={150} value={form.venue} onChange={set("venue")} />
-                </label>
-                <label className="field">
-                  <span>Seats</span>
-                  <input type="number" min={1} required value={form.capacity} onChange={set("capacity")} />
-                </label>
-              </div>
-              <div className="form-actions">
-                <button type="submit" className="btn btn-primary">
-                  {form.id ? "Save changes" : "Create event"}
-                </button>
-                {form.id && (
-                  <button type="button" className="btn btn-ghost" onClick={() => setForm(emptyEvent)}>
-                    Cancel editing
-                  </button>
-                )}
-              </div>
-            </form>
-          </section>
+            ) : (
+              <h2>{club.name}</h2>
+            )}
+            <Link to={`/clubs/${club.id}`} className="btn btn-ghost btn-small">
+              View public page
+            </Link>
+          </div>
 
-          <h2 className="section-title">Events in this club</h2>
-          {events.length === 0 && <p className="empty">No events yet. Create the first one above.</p>}
-          <div className="agenda">
-            {events.map((event) => (
-              <EventRow key={event.id} event={event}>
-                <button type="button" className="btn btn-ghost btn-small" onClick={() => showAttendees(event)}>
-                  Attendees
-                </button>
-                <button type="button" className="btn btn-ghost btn-small" onClick={() => edit(event)}>
-                  Edit
-                </button>
-                <button type="button" className="btn btn-danger btn-small" onClick={() => removeEvent(event)}>
-                  Delete
-                </button>
-              </EventRow>
+          <div className="tabs" role="tablist" aria-label="Club sections">
+            {TABS.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                className={tab === key ? "tab active" : "tab"}
+                onClick={() => go({ tab: key, club: club.id })}
+              >
+                {label}
+              </button>
             ))}
           </div>
 
-          {attendees && (
-            <section className="panel" aria-live="polite">
-              <h2 className="panel-title">
-                Attendees for {attendees.event.title}{" "}
-                <button type="button" className="link-button" onClick={() => setAttendees(null)}>
-                  Close
-                </button>
-              </h2>
-              {attendees.list.length === 0 ? (
-                <p className="empty">Nobody has registered yet.</p>
-              ) : (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Registered</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {attendees.list.map((a) => (
-                        <tr key={a.userId}>
-                          <td>{a.name}</td>
-                          <td>{a.email}</td>
-                          <td>{formatDateTime(a.registeredAt)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+          {tab === "events" && <ManageEvents key={club.id} club={club} notify={notify} />}
+          {tab === "profile" && (
+            <section className="panel">
+              <h2 className="panel-title">Club details</h2>
+              <ClubForm key={club.id} initial={club} submitLabel="Save changes" onSubmit={saveClub} />
             </section>
           )}
+          {tab === "gallery" && <GalleryManager key={club.id} club={club} notify={notify} />}
         </>
       )}
     </>

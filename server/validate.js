@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HttpError } from "./errors.js";
+import { FIELD_TYPES } from "./models/Event.js";
 
 export const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
 export const isObjectId = (value) => /^[a-f\d]{24}$/i.test(String(value));
@@ -25,18 +26,76 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+// Empty strings and null from forms mean "not given".
+const blankToUndefined = (v) => (v === "" || v === null ? undefined : v);
+const optionalDate = z.preprocess(
+  blankToUndefined,
+  z.coerce.date({ invalid_type_error: "Enter a valid date and time" }).optional()
+);
+
 export const clubSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
-  description: z.string().max(2000).optional().default(""),
+  description: z
+    .string()
+    .trim()
+    .min(10, "Write a short description of the club (at least 10 characters)")
+    .max(2000),
+  contactEmail: z.string().trim().toLowerCase().email("Enter a valid contact email").max(200),
+  coverImageId: objectId,
 });
 
-export const eventSchema = z.object({
-  title: z.string().trim().min(1, "Title is required").max(150),
-  description: z.string().max(2000).optional().default(""),
-  eventDate: z.coerce.date({ invalid_type_error: "Enter a valid date and time" }),
-  venue: z.string().trim().min(1, "Venue is required").max(150),
-  capacity: z.coerce.number().int("Seats must be a whole number").min(1, "At least 1 seat").max(100000),
-  clubId: objectId,
+// When editing a club the cover picture can stay as it is.
+export const clubUpdateSchema = clubSchema.extend({ coverImageId: objectId.optional() });
+
+export const galleryItemSchema = z.object({
+  imageId: objectId,
+  caption: z.string().trim().max(200).optional().default(""),
+  eventId: z.preprocess(blankToUndefined, objectId.optional()),
+});
+
+const fieldSchema = z
+  .object({
+    id: objectId.optional(),
+    label: z.string().trim().min(1, "Every question needs a label").max(120),
+    type: z.enum(FIELD_TYPES),
+    required: z.boolean().optional().default(false),
+    options: z.array(z.string().trim().min(1).max(100)).max(30).optional().default([]),
+  })
+  .refine((f) => f.type !== "select" || f.options.length >= 2, {
+    message: "A choice question needs at least 2 options",
+    path: ["options"],
+  });
+
+export const eventSchema = z
+  .object({
+    title: z.string().trim().min(1, "Title is required").max(150),
+    description: z.string().max(2000).optional().default(""),
+    eventDate: z.coerce.date({ invalid_type_error: "Enter a valid date and time" }),
+    venue: z.string().trim().min(1, "Venue is required").max(150),
+    capacity: z.coerce
+      .number()
+      .int("Maximum registrations must be a whole number")
+      .min(1, "Allow at least 1 registration")
+      .max(100000),
+    registrationDeadline: optionalDate,
+    imageId: z.preprocess(blankToUndefined, objectId.optional()),
+    fields: z.array(fieldSchema).max(15, "Add at most 15 questions").optional().default([]),
+    clubId: objectId,
+  })
+  .refine((d) => !d.registrationDeadline || d.registrationDeadline <= d.eventDate, {
+    message: "Registration must close before the event starts",
+    path: ["registrationDeadline"],
+  });
+
+export const registrationWindowSchema = z
+  .object({
+    closeNow: z.boolean().optional(),
+    registrationDeadline: optionalDate,
+  })
+  .refine((d) => d.closeNow || d.registrationDeadline, { message: "Choose when registration should close" });
+
+export const answersSchema = z.object({
+  answers: z.record(z.string(), z.union([z.string(), z.number()])).optional().default({}),
 });
 
 export const roleSchema = z.object({

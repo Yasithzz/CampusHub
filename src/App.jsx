@@ -11,6 +11,9 @@ import Register from "./pages/Register";
 import MySpace from "./pages/MySpace";
 import Manage from "./pages/Manage";
 import AdminUsers from "./pages/AdminUsers";
+import EventDetail from "./pages/EventDetail";
+import ClubDetail from "./pages/ClubDetail";
+import EventRegistrations from "./pages/EventRegistrations";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -29,7 +32,9 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/events" element={<Events />} />
+          <Route path="/events/:id" element={<EventDetail />} />
           <Route path="/clubs" element={<Clubs />} />
+          <Route path="/clubs/:id" element={<ClubDetail />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route
@@ -45,6 +50,14 @@ export default function App() {
             element={
               <ProtectedRoute roles={["CLUB_ADMIN", "SUPER_ADMIN"]}>
                 <Manage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manage/events/:id/registrations"
+            element={
+              <ProtectedRoute roles={["CLUB_ADMIN", "SUPER_ADMIN"]}>
+                <EventRegistrations />
               </ProtectedRoute>
             }
           />

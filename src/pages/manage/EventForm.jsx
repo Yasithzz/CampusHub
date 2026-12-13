@@ -1,0 +1,149 @@
+import { useState } from "react";
+import { toInputValue } from "../../utils";
+import ImageInput from "../../components/ImageInput";
+import Notice from "../../components/Notice";
+import FieldBuilder from "./FieldBuilder";
+import { newKey } from "./fields";
+
+const fromEvent = (event) => ({
+  title: event?.title ?? "",
+  description: event?.description ?? "",
+  imageId: event?.imageId ?? "",
+  eventDate: toInputValue(event?.eventDate),
+  venue: event?.venue ?? "",
+  capacity: event?.capacity ?? 50,
+  registrationDeadline: event?.id ? toInputValue(event.registrationDeadline) : "",
+  fields: (event?.fields ?? []).map((f) => ({
+    key: newKey(),
+    id: f.id,
+    label: f.label,
+    type: f.type,
+    required: f.required,
+    optionsText: f.options.join("\n"),
+  })),
+});
+
+const toIso = (local) => (local ? new Date(local).toISOString() : null);
+
+export default function EventForm({ event, clubId, onSubmit, onCancel }) {
+  const [values, setValues] = useState(() => fromEvent(event));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (key) => (e) => setValues({ ...values, [key]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!values.imageId) {
+      setError("Add an image for the event.");
+      return;
+    }
+    if (values.registrationDeadline && values.registrationDeadline > values.eventDate) {
+      setError("Registration must close before the event starts.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await onSubmit({
+        title: values.title,
+        description: values.description,
+        imageId: values.imageId,
+        eventDate: toIso(values.eventDate),
+        venue: values.venue,
+        capacity: Number(values.capacity),
+        registrationDeadline: toIso(values.registrationDeadline),
+        fields: values.fields.map((f) => ({
+          ...(f.id ? { id: f.id } : {}),
+          label: f.label,
+          type: f.type,
+          required: f.required,
+          options:
+            f.type === "select"
+              ? f.optionsText
+                  .split("\n")
+                  .map((o) => o.trim())
+                  .filter(Boolean)
+              : [],
+        })),
+        clubId,
+      });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="form-grid">
+      <div className="form-col">
+        <label className="field">
+          <span>Event title</span>
+          <input required maxLength={150} value={values.title} onChange={set("title")} />
+        </label>
+        <label className="field">
+          <span>Description</span>
+          <textarea rows={5} maxLength={2000} value={values.description} onChange={set("description")} />
+        </label>
+      </div>
+      <div className="form-col">
+        <ImageInput
+          label="Event image"
+          value={values.imageId}
+          onChange={(id) => setValues((v) => ({ ...v, imageId: id }))}
+          hint="Shown on the event card and event page."
+        />
+      </div>
+
+      <div className="form-full field-row">
+        <label className="field">
+          <span>Date and time</span>
+          <input
+            type="datetime-local"
+            required
+            min={event?.id ? undefined : toInputValue(new Date().toISOString())}
+            value={values.eventDate}
+            onChange={set("eventDate")}
+          />
+        </label>
+        <label className="field">
+          <span>Venue</span>
+          <input required maxLength={150} value={values.venue} onChange={set("venue")} />
+        </label>
+        <label className="field">
+          <span>Maximum registrations</span>
+          <input type="number" min={1} max={100000} required value={values.capacity} onChange={set("capacity")} />
+        </label>
+      </div>
+
+      <div className="form-full">
+        <label className="field deadline-field">
+          <span>Registration closes</span>
+          <input
+            type="datetime-local"
+            max={values.eventDate || undefined}
+            value={values.registrationDeadline}
+            onChange={set("registrationDeadline")}
+          />
+          <small className="hint">Optional. Leave empty to keep registration open until the event starts.</small>
+        </label>
+      </div>
+
+      <div className="form-full">
+        <FieldBuilder fields={values.fields} onChange={(fields) => setValues((v) => ({ ...v, fields }))} />
+      </div>
+
+      <div className="form-full">
+        <Notice>{error}</Notice>
+        <div className="form-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            {busy ? "Saving…" : event?.id ? "Save changes" : "Create event"}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}

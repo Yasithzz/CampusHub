@@ -20,3 +20,14 @@ export const initials = (name = "") =>
     .slice(0, 2)
     .map((word) => word[0].toUpperCase())
     .join("");
+
+export const formatDate = (iso) =>
+  new Date(iso).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+export const formatTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+export const formatShort = (iso) =>
+  new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+export const canManageClub = (user, club) =>
+  Boolean(user && club && (user.role === "SUPER_ADMIN" || (user.role === "CLUB_ADMIN" && club.adminId === user.id)));

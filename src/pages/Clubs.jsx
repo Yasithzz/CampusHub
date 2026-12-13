@@ -38,8 +38,8 @@ export default function Clubs() {
       <div className="club-list">
         {clubs?.map((club) => (
           <ClubCard key={club.id} club={club}>
-            <Link to={`/events?club=${club.id}`} className="btn btn-ghost btn-small">
-              See events
+            <Link to={`/clubs/${club.id}`} className="btn btn-ghost btn-small">
+              View club
             </Link>
             {user ? (
               <button

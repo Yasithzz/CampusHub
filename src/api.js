@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_URL || "/api";
+export const BASE = import.meta.env.VITE_API_URL || "/api";
 const TOKEN_KEY = "campushub_token";
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
@@ -8,18 +8,21 @@ export const setToken = (token) => {
   else localStorage.removeItem(TOKEN_KEY);
 };
 
-async function request(path, { method = "GET", body } = {}) {
+export const imageUrl = (id) => (id ? `${BASE}/images/${id}` : null);
+
+async function request(path, { method = "GET", body, raw } = {}) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (raw) headers["Content-Type"] = raw.type || "application/octet-stream";
+  else if (body !== undefined) headers["Content-Type"] = "application/json";
 
   let res;
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined),
     });
   } catch {
     throw new Error("Cannot reach the server. Is the backend running?");
@@ -47,4 +50,5 @@ export const api = {
   post: (path, body) => request(path, { method: "POST", body: body ?? {} }),
   put: (path, body) => request(path, { method: "PUT", body }),
   del: (path) => request(path, { method: "DELETE" }),
+  upload: (path, blob) => request(path, { method: "POST", raw: blob }),
 };

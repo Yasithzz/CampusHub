@@ -108,15 +108,20 @@ Every `git push` to `main` redeploys automatically.
 | GET | `/api/me/events` | logged in | Events I registered for |
 | GET | `/api/me/clubs` | logged in | Clubs I joined |
 | GET | `/api/me/managed/clubs` | club admin | Clubs I manage |
-| GET | `/api/me/managed/events/:id/registrations` | club admin | Attendees of an event |
-| GET | `/api/clubs`, `/api/clubs/:id` | public | List / view clubs |
-| POST | `/api/clubs` | club admin | Create a club |
+| GET | `/api/me/managed/events/:id/registrations` | club admin (own club) | Attendees of an event, with their answers |
+| GET | `/api/clubs`, `/api/clubs/:id` | public | List clubs / view one club with its gallery |
+| POST | `/api/clubs` | club admin | Create a club (name, description, contact email, cover image) |
+| PUT | `/api/clubs/:id` | club admin (own club) | Edit club details |
+| POST / DELETE | `/api/clubs/:id/gallery[/:photoId]` | club admin (own club) | Add / remove a gallery photo |
 | POST / DELETE | `/api/clubs/:id/join` | logged in | Join / leave a club |
 | GET | `/api/events?clubId=&q=` | public | List / search events |
 | GET | `/api/events/:id` | public | View an event |
-| POST | `/api/events` | club admin | Create an event |
+| POST | `/api/events` | club admin | Create an event (image, date and time, venue, maximum registrations, closing time, questions) |
 | PUT / DELETE | `/api/events/:id` | club admin (own club) | Edit / delete an event |
-| POST / DELETE | `/api/events/:id/register` | logged in | Register / cancel |
+| PUT | `/api/events/:id/registration` | club admin (own club) | Close registration now, or extend it |
+| POST / DELETE | `/api/events/:id/register` | logged in | Register (with answers) / cancel |
+| POST | `/api/images` | club admin | Upload a JPG, PNG or WebP image (raw bytes, 3 MB max) |
+| GET | `/api/images/:id` | public | Get an image |
 | GET | `/api/admin/users` | super admin | List users |
 | PUT | `/api/admin/users/:id/role` | super admin | Change a user's role |
 
@@ -126,8 +131,10 @@ Send the token as `Authorization: Bearer <token>`.
 
 - `users`: name, email (unique), password hash, role
 - `clubs`: name, nameLower (unique), description, admin → user, members → [user]
-- `events`: title, description, eventDate, venue, capacity, seatsLeft, club → club
-- `registrations`: event → event, user → user, createdAt (unique on event + user)
+- `clubs` also hold: contactEmail, coverImage → image, gallery → [{ image, caption, event }]
+- `events`: title, description, eventDate, venue, capacity, seatsLeft, registrationDeadline, image → image, fields (the extra registration questions), club → club
+- `registrations`: event → event, user → user, answers, createdAt (unique on event + user)
+- `images`: the picture bytes and type. Pictures are stored in MongoDB, so no extra storage service is needed (the browser shrinks them before upload)
 
 ## Ideas for next steps
 

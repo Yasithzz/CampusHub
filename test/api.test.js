@@ -45,6 +45,24 @@ async function call(method, path, { token, body } = {}) {
 const login = async (email, password) => (await call("POST", "/api/auth/login", { body: { email, password } })).data;
 const futureDate = (days) => new Date(Date.now() + days * 86400000).toISOString();
 
+// The smallest bytes that look like a JPEG to the server's file type check.
+const FAKE_JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(60, 1)]);
+
+async function uploadImage(token, bytes = FAKE_JPEG, type = "image/jpeg") {
+  const res = await fetch(`${base}/api/images`, {
+    method: "POST",
+    headers: { "Content-Type": type, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: bytes,
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* no body */
+  }
+  return { status: res.status, data };
+}
+
 before(async () => {
   await connectDB();
   await mongoose.connection.dropDatabase();
@@ -113,16 +131,19 @@ describe("CampusHub API", () => {
     ctx.admin1 = (await login("admin1@test.lk", "Passw0rd!")).token;
     ctx.admin2 = (await login("admin2@test.lk", "Passw0rd!")).token;
 
+    ctx.img = (await uploadImage(ctx.admin1)).data.id;
+    ctx.clubBody = { description: "Weekly games and friendly tournaments", contactEmail: "chess@test.lk", coverImageId: ctx.img };
+
     const club = await call("POST", "/api/clubs", {
       token: ctx.admin1,
-      body: { name: "Chess Club", description: "Weekly games" },
+      body: { name: "Chess Club", ...ctx.clubBody },
     });
     assert.equal(club.status, 201);
     assert.equal(club.data.memberCount, 1);
     assert.equal(club.data.member, true);
     ctx.club = club.data;
 
-    const dup = await call("POST", "/api/clubs", { token: ctx.admin1, body: { name: "chess club" } });
+    const dup = await call("POST", "/api/clubs", { token: ctx.admin1, body: { name: "chess club", ...ctx.clubBody } });
     assert.equal(dup.status, 409);
   });
 
@@ -135,6 +156,7 @@ describe("CampusHub API", () => {
         eventDate: futureDate(3),
         venue: "Library Hall",
         capacity: 1,
+        imageId: ctx.img,
         clubId: ctx.club.id,
       },
     });
@@ -199,7 +221,7 @@ describe("CampusHub API", () => {
   it("two people racing for the last seat: exactly one wins", async () => {
     const created = await call("POST", "/api/events", {
       token: ctx.admin1,
-      body: { title: "Last seat", eventDate: futureDate(4), venue: "Hall", capacity: 1, clubId: ctx.club.id },
+      body: { title: "Last seat", eventDate: futureDate(4), venue: "Hall", capacity: 1, imageId: ctx.img, clubId: ctx.club.id },
     });
     const results = await Promise.all([
       call("POST", `/api/events/${created.data.id}/register`, { token: ctx.kasun.token }),
@@ -226,8 +248,8 @@ describe("CampusHub API", () => {
   it("club admin sees attendees, students do not", async () => {
     const attendees = await call("GET", `/api/me/managed/events/${ctx.event.id}/registrations`, { token: ctx.admin1 });
     assert.equal(attendees.status, 200);
-    assert.equal(attendees.data.length, 1);
-    assert.equal(attendees.data[0].email, "nimal@test.lk");
+    assert.equal(attendees.data.list.length, 1);
+    assert.equal(attendees.data.list[0].email, "nimal@test.lk");
 
     const student = await call("GET", `/api/me/managed/events/${ctx.event.id}/registrations`, { token: ctx.kasun.token });
     assert.equal(student.status, 403);
@@ -258,7 +280,7 @@ describe("CampusHub API", () => {
 
     const impossible = await call("POST", "/api/events", {
       token: ctx.admin1,
-      body: { title: "Tiny", eventDate: futureDate(6), venue: "Room", capacity: 2, clubId: ctx.club.id },
+      body: { title: "Tiny", eventDate: futureDate(6), venue: "Room", capacity: 2, imageId: ctx.img, clubId: ctx.club.id },
     });
     await call("POST", `/api/events/${impossible.data.id}/register`, { token: ctx.kasun.token });
     await call("POST", `/api/events/${impossible.data.id}/register`, { token: ctx.nimal.token });
@@ -309,6 +331,147 @@ describe("CampusHub API", () => {
 
     assert.equal((await call("PUT", `/api/admin/users/${root.id}/role`, { token: ctx.root, body: { role: "STUDENT" } })).status, 400);
     assert.equal((await call("PUT", `/api/admin/users/${kasun.id}/role`, { token: ctx.root, body: { role: "KING" } })).status, 400);
+  });
+
+  it("uploads and serves images; only club admins can upload, only real images accepted", async () => {
+    assert.equal((await uploadImage(null)).status, 401);
+    assert.equal((await uploadImage(ctx.nimal.token)).status, 403);
+    const fake = await uploadImage(ctx.admin1, Buffer.from("<svg onload=alert(1)></svg> padding"), "image/svg+xml");
+    assert.equal(fake.status, 400);
+
+    const res = await fetch(`${base}/api/images/${ctx.img}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "image/jpeg");
+    assert.equal((await call("GET", "/api/images/000000000000000000000000")).status, 404);
+  });
+
+  it("new clubs need a description, contact email and cover image", async () => {
+    const missing = await call("POST", "/api/clubs", { token: ctx.admin1, body: { name: "Film Club" } });
+    assert.equal(missing.status, 400);
+    const badImage = await call("POST", "/api/clubs", {
+      token: ctx.admin1,
+      body: { name: "Film Club", ...ctx.clubBody, coverImageId: "000000000000000000000000" },
+    });
+    assert.equal(badImage.status, 400);
+  });
+
+  it("club admins edit only their own club and manage its gallery", async () => {
+    const edit = await call("PUT", `/api/clubs/${ctx.club.id}`, {
+      token: ctx.admin1,
+      body: { name: "Chess Club", description: "Updated description text", contactEmail: "new@test.lk" },
+    });
+    assert.equal(edit.status, 200);
+    assert.equal(edit.data.contactEmail, "new@test.lk");
+    assert.equal(edit.data.coverImageId, ctx.img);
+
+    const other = await call("PUT", `/api/clubs/${ctx.club.id}`, {
+      token: ctx.admin2,
+      body: { name: "Hijacked", description: "Not my club at all", contactEmail: "x@test.lk" },
+    });
+    assert.equal(other.status, 403);
+
+    const photo = (await uploadImage(ctx.admin1)).data.id;
+    const added = await call("POST", `/api/clubs/${ctx.club.id}/gallery`, {
+      token: ctx.admin1,
+      body: { imageId: photo, caption: "Finals", eventId: ctx.event.id },
+    });
+    assert.equal(added.status, 201);
+    assert.equal(added.data.gallery.length, 1);
+    assert.equal(added.data.gallery[0].eventTitle, "x");
+
+    const notMine = await call("POST", `/api/clubs/${ctx.club.id}/gallery`, { token: ctx.admin2, body: { imageId: photo } });
+    assert.equal(notMine.status, 403);
+
+    const itemId = added.data.gallery[0].id;
+    assert.equal((await call("DELETE", `/api/clubs/${ctx.club.id}/gallery/${itemId}`, { token: ctx.admin2 })).status, 403);
+    assert.equal((await call("DELETE", `/api/clubs/${ctx.club.id}/gallery/${itemId}`, { token: ctx.admin1 })).status, 204);
+    assert.equal((await call("GET", `/api/clubs/${ctx.club.id}`)).data.gallery.length, 0);
+    assert.equal((await fetch(`${base}/api/images/${photo}`)).status, 404);
+  });
+
+  it("asks event questions and stores the answers", async () => {
+    const created = await call("POST", "/api/events", {
+      token: ctx.admin1,
+      body: {
+        title: "Workshop with questions",
+        eventDate: futureDate(8),
+        venue: "Lab 1",
+        capacity: 10,
+        imageId: ctx.img,
+        clubId: ctx.club.id,
+        fields: [
+          { label: "Student ID", type: "text", required: true },
+          { label: "T-shirt size", type: "select", required: true, options: ["S", "M", "L"] },
+          { label: "Phone", type: "phone" },
+        ],
+      },
+    });
+    assert.equal(created.status, 201);
+    const [idField, sizeField] = created.data.fields;
+    const url = `/api/events/${created.data.id}/register`;
+
+    assert.equal((await call("POST", url, { token: ctx.nimal.token, body: { answers: {} } })).status, 400);
+    const badChoice = await call("POST", url, {
+      token: ctx.nimal.token,
+      body: { answers: { [idField.id]: "IT123", [sizeField.id]: "XXL" } },
+    });
+    assert.equal(badChoice.status, 400);
+    const ok = await call("POST", url, {
+      token: ctx.nimal.token,
+      body: { answers: { [idField.id]: "IT123", [sizeField.id]: "M" } },
+    });
+    assert.equal(ok.status, 204);
+
+    const list = await call("GET", `/api/me/managed/events/${created.data.id}/registrations`, { token: ctx.admin1 });
+    assert.deepEqual(list.data.columns.map((c) => c.label), ["Student ID", "T-shirt size", "Phone"]);
+    assert.equal(list.data.list[0].answers[idField.id], "IT123");
+    assert.equal(list.data.list[0].answers[sizeField.id], "M");
+
+    const bad = await call("POST", "/api/events", {
+      token: ctx.admin1,
+      body: { title: "Bad", eventDate: futureDate(8), venue: "Lab", capacity: 5, imageId: ctx.img, clubId: ctx.club.id,
+        fields: [{ label: "Pick", type: "select", options: ["only one"] }] },
+    });
+    assert.equal(bad.status, 400);
+    const noImage = await call("POST", "/api/events", {
+      token: ctx.admin1,
+      body: { title: "No image", eventDate: futureDate(8), venue: "Lab", capacity: 5, clubId: ctx.club.id },
+    });
+    assert.equal(noImage.status, 400);
+  });
+
+  it("registration closes at the deadline and can be extended", async () => {
+    const created = await call("POST", "/api/events", {
+      token: ctx.admin1,
+      body: { title: "Deadline test", eventDate: futureDate(10), registrationDeadline: futureDate(5), venue: "Hall",
+        capacity: 10, imageId: ctx.img, clubId: ctx.club.id },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.registrationOpen, true);
+    const id = created.data.id;
+    const windowUrl = `/api/events/${id}/registration`;
+
+    const after = await call("POST", "/api/events", {
+      token: ctx.admin1,
+      body: { title: "Bad deadline", eventDate: futureDate(3), registrationDeadline: futureDate(4), venue: "Hall",
+        capacity: 10, imageId: ctx.img, clubId: ctx.club.id },
+    });
+    assert.equal(after.status, 400);
+
+    assert.equal((await call("PUT", windowUrl, { token: ctx.admin2, body: { closeNow: true } })).status, 403);
+    const closed = await call("PUT", windowUrl, { token: ctx.admin1, body: { closeNow: true } });
+    assert.equal(closed.status, 200);
+    assert.equal(closed.data.registrationOpen, false);
+
+    const late = await call("POST", `/api/events/${id}/register`, { token: ctx.nimal.token });
+    assert.equal(late.status, 400);
+    assert.match(late.data.message, /closed/i);
+
+    assert.equal((await call("PUT", windowUrl, { token: ctx.admin1, body: { registrationDeadline: futureDate(11) } })).status, 400);
+    const extended = await call("PUT", windowUrl, { token: ctx.admin1, body: { registrationDeadline: futureDate(7) } });
+    assert.equal(extended.status, 200);
+    assert.equal(extended.data.registrationOpen, true);
+    assert.equal((await call("POST", `/api/events/${id}/register`, { token: ctx.nimal.token })).status, 204);
   });
 
   it("deleting an event removes its registrations", async () => {

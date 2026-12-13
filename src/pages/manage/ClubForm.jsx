@@ -1,0 +1,81 @@
+import { useState } from "react";
+import ImageInput from "../../components/ImageInput";
+import Notice from "../../components/Notice";
+
+/** Used both to create a club and to edit its details. Every field is required. */
+export default function ClubForm({ initial, submitLabel, onSubmit, onCancel }) {
+  const [values, setValues] = useState({
+    name: initial?.name ?? "",
+    description: initial?.description ?? "",
+    contactEmail: initial?.contactEmail ?? "",
+    coverImageId: initial?.coverImageId ?? "",
+  });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (key) => (e) => setValues({ ...values, [key]: e.target.value });
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!values.coverImageId) {
+      setError("Add a cover image for the club.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await onSubmit(values);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="form-grid">
+      <div className="form-col">
+        <label className="field">
+          <span>Club name</span>
+          <input required maxLength={100} value={values.name} onChange={set("name")} />
+        </label>
+        <label className="field">
+          <span>Contact email</span>
+          <input type="email" required maxLength={200} value={values.contactEmail} onChange={set("contactEmail")} />
+        </label>
+        <label className="field">
+          <span>About the club</span>
+          <textarea
+            rows={6}
+            required
+            minLength={10}
+            maxLength={2000}
+            value={values.description}
+            onChange={set("description")}
+            placeholder="What the club does, who can join, when you meet…"
+          />
+        </label>
+      </div>
+      <div className="form-col">
+        <ImageInput
+          label="Cover image"
+          value={values.coverImageId}
+          onChange={(id) => setValues((v) => ({ ...v, coverImageId: id }))}
+          hint="Shown at the top of the club page. A wide photo works best."
+        />
+      </div>
+      <div className="form-full">
+        <Notice>{error}</Notice>
+        <div className="form-actions">
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            {busy ? "Saving…" : submitLabel}
+          </button>
+          {onCancel && (
+            <button type="button" className="btn btn-ghost" onClick={onCancel}>
+              Cancel
+            </button>
+          )}
+        </div>
+      </div>
+    </form>
+  );
+}

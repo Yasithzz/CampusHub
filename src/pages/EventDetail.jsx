@@ -1,0 +1,250 @@
+import { useCallback, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { api, imageUrl } from "../api";
+import { useAuth } from "../auth-context";
+import { useLoad } from "../useLoad";
+import { canManageClub, formatDate, formatShort, formatTime, isPast } from "../utils";
+import Gallery from "../components/Gallery";
+import Notice from "../components/Notice";
+
+const inputType = { text: "text", number: "number", email: "email", phone: "tel" };
+
+function Question({ field, value, onChange }) {
+  const id = `q-${field.id}`;
+  const label = (
+    <span>
+      {field.label}
+      {field.required ? <span className="req"> *</span> : <span className="optional"> (optional)</span>}
+    </span>
+  );
+  if (field.type === "textarea") {
+    return (
+      <label className="field" htmlFor={id}>
+        {label}
+        <textarea id={id} rows={3} maxLength={1000} required={field.required} value={value} onChange={onChange} />
+      </label>
+    );
+  }
+  if (field.type === "select") {
+    return (
+      <label className="field" htmlFor={id}>
+        {label}
+        <select id={id} required={field.required} value={value} onChange={onChange}>
+          <option value="">Choose…</option>
+          {field.options.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  return (
+    <label className="field" htmlFor={id}>
+      {label}
+      <input
+        id={id}
+        type={inputType[field.type] || "text"}
+        maxLength={1000}
+        required={field.required}
+        value={value}
+        onChange={onChange}
+        autoComplete={field.type === "email" ? "email" : field.type === "phone" ? "tel" : "off"}
+      />
+    </label>
+  );
+}
+
+export default function EventDetail() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const location = useLocation();
+
+  const loader = useCallback(async () => {
+    const event = await api.get(`/events/${id}`);
+    const [club, mine] = await Promise.all([
+      api.get(`/clubs/${event.clubId}`),
+      user ? api.get("/me/events") : Promise.resolve([]),
+    ]);
+    return { event, club, registered: mine.some((e) => e.id === id) };
+  }, [id, user]);
+  const { data, error: loadError, reload } = useLoad(loader);
+
+  const [answers, setAnswers] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  if (!data) {
+    return (
+      <>
+        <Link to="/events" className="back-link">
+          ← All events
+        </Link>
+        <Notice>{loadError}</Notice>
+        {!loadError && <p className="empty">Loading event…</p>}
+      </>
+    );
+  }
+
+  const { event, club, registered } = data;
+  const past = isPast(event.eventDate);
+  const left = Math.max(event.capacity - event.registeredCount, 0);
+  const photos = club.gallery.filter((p) => p.eventId === event.id);
+
+  const act = async (action, message) => {
+    setBusy(true);
+    setActionError("");
+    setNotice("");
+    try {
+      await action();
+      setNotice(message);
+      setAnswers({});
+      reload();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const register = (e) => {
+    e.preventDefault();
+    act(() => api.post(`/events/${event.id}/register`, { answers }), "You're registered. See you there!");
+  };
+
+  let box;
+  if (past) {
+    box = <p className="box-note">This event has finished.</p>;
+  } else if (!user) {
+    box = (
+      <>
+        <p className="box-note">Create a free account or log in to register for this event.</p>
+        <div className="box-actions">
+          <Link to="/register" state={{ from: location.pathname }} className="btn btn-primary btn-block">
+            Create an account
+          </Link>
+          <Link to="/login" state={{ from: location.pathname }} className="btn btn-ghost btn-block">
+            Log in
+          </Link>
+        </div>
+      </>
+    );
+  } else if (registered) {
+    box = (
+      <>
+        <p className="box-ok">✓ You're registered for this event.</p>
+        <button
+          type="button"
+          className="btn btn-ghost btn-block"
+          disabled={busy}
+          onClick={() => act(() => api.del(`/events/${event.id}/register`), "Your registration was cancelled.")}
+        >
+          Cancel registration
+        </button>
+      </>
+    );
+  } else if (!event.registrationOpen) {
+    box = <p className="box-note">Registration for this event is closed.</p>;
+  } else if (left === 0) {
+    box = <p className="box-note">This event is full.</p>;
+  } else {
+    box = (
+      <form onSubmit={register}>
+        {event.fields.length > 0 && <p className="box-intro">Please answer a few questions to register.</p>}
+        {event.fields.map((field) => (
+          <Question
+            key={field.id}
+            field={field}
+            value={answers[field.id] ?? ""}
+            onChange={(e) => setAnswers({ ...answers, [field.id]: e.target.value })}
+          />
+        ))}
+        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+          {busy ? "Registering…" : "Register for this event"}
+        </button>
+      </form>
+    );
+  }
+
+  return (
+    <>
+      <Link to="/events" className="back-link">
+        ← All events
+      </Link>
+
+      <article className="detail">
+        <div className="detail-hero">
+          {event.imageId ? <img src={imageUrl(event.imageId)} alt="" /> : <div className="hero-fallback" />}
+        </div>
+
+        <div className="detail-grid">
+          <div className="detail-main">
+            <Link to={`/clubs/${event.clubId}`} className="detail-kicker">
+              {event.clubName}
+            </Link>
+            <h1>{event.title}</h1>
+            {canManageClub(user, club) && (
+              <p>
+                <Link to={`/manage?club=${club.id}`} className="btn btn-ghost btn-small">
+                  Manage this event
+                </Link>
+              </p>
+            )}
+            {event.description ? (
+              <p className="detail-desc">{event.description}</p>
+            ) : (
+              <p className="muted">No description yet.</p>
+            )}
+
+            {photos.length > 0 && (
+              <section className="section">
+                <h2 className="section-title">Photos from this event</h2>
+                <Gallery photos={photos} showEvent={false} />
+              </section>
+            )}
+          </div>
+
+          <aside className="detail-side">
+            <div className="card">
+              <dl className="facts">
+                <div>
+                  <dt>Date</dt>
+                  <dd>{formatDate(event.eventDate)}</dd>
+                </div>
+                <div>
+                  <dt>Time</dt>
+                  <dd>{formatTime(event.eventDate)}</dd>
+                </div>
+                <div>
+                  <dt>Venue</dt>
+                  <dd>{event.venue}</dd>
+                </div>
+                <div>
+                  <dt>Seats</dt>
+                  <dd>
+                    {left} of {event.capacity} left
+                  </dd>
+                </div>
+                {!past && (
+                  <div>
+                    <dt>Registration</dt>
+                    <dd>
+                      {event.registrationOpen
+                        ? `Open until ${formatShort(event.registrationDeadline)}`
+                        : "Closed"}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <Notice>{actionError}</Notice>
+              <Notice type="success">{notice}</Notice>
+              {box}
+            </div>
+          </aside>
+        </div>
+      </article>
+    </>
+  );
+}

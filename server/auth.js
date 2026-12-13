@@ -48,6 +48,6 @@ export function assertCanManage(user, club) {
   const isSuperAdmin = user.role === "SUPER_ADMIN";
   const isOwner = user.role === "CLUB_ADMIN" && String(club.admin) === String(user._id);
   if (!isSuperAdmin && !isOwner) {
-    throw new HttpError(403, "You can only manage events for your own club");
+    throw new HttpError(403, "You can only manage your own club");
   }
 }

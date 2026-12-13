@@ -13,6 +13,9 @@ export function errorHandler(err, req, res, next) {
   if (err instanceof HttpError) {
     return res.status(err.status).json({ message: err.message });
   }
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({ message: "That file is too large. The limit is 3 MB" });
+  }
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({ message: "Malformed request body" });
   }

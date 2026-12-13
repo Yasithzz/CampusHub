@@ -1,23 +1,33 @@
+import { Link } from "react-router-dom";
+import { imageUrl } from "../api";
 import { initials } from "../utils";
 
 export default function ClubCard({ club, children }) {
+  const link = `/clubs/${club.id}`;
   return (
     <article className="club">
-      <div className="club-head">
-        <span className="club-avatar" aria-hidden="true">
-          {initials(club.name)}
-        </span>
-        <div>
-          <h3>{club.name}</h3>
-          <p className="club-by">Run by {club.adminName}</p>
+      <Link to={link} className="club-cover" tabIndex={-1} aria-hidden="true">
+        {club.coverImageId ? <img src={imageUrl(club.coverImageId)} alt="" loading="lazy" /> : <span>{initials(club.name)}</span>}
+      </Link>
+      <div className="club-body">
+        <div className="club-head">
+          <span className="club-avatar" aria-hidden="true">
+            {initials(club.name)}
+          </span>
+          <div>
+            <h3>
+              <Link to={link}>{club.name}</Link>
+            </h3>
+            <p className="club-by">Run by {club.adminName}</p>
+          </div>
         </div>
-      </div>
-      <p className="club-desc">{club.description || "No description yet."}</p>
-      <div className="club-foot">
-        <span className="club-members">
-          {club.memberCount} {club.memberCount === 1 ? "member" : "members"}
-        </span>
-        {children && <div className="club-actions">{children}</div>}
+        <p className="club-desc">{club.description || "No description yet."}</p>
+        <div className="club-foot">
+          <span className="club-members">
+            {club.memberCount} {club.memberCount === 1 ? "member" : "members"}
+          </span>
+          {children && <div className="club-actions">{children}</div>}
+        </div>
       </div>
     </article>
   );
