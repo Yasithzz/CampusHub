@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { api, imageUrl } from "../../api";
-import { uploadImage } from "../../images";
+import { MAX_FILE_MB, uploadImage } from "../../images";
 import { useLoad } from "../../useLoad";
 import { isPast } from "../../utils";
 import Notice from "../../components/Notice";
@@ -105,7 +105,7 @@ export default function GalleryManager({ club, notify }) {
             className="visually-hidden"
           />
         </label>
-        <small className="hint block">You can pick several photos at once. Large photos are resized automatically.</small>
+        <small className="hint block">You can pick several photos at once. JPG, PNG or WebP, up to {MAX_FILE_MB} MB each. Large photos are resized to 1600 px automatically.</small>
       </section>
 
       <Notice>{error}</Notice>

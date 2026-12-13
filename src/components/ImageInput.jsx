@@ -1,11 +1,31 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { imageUrl } from "../api";
-import { uploadImage } from "../images";
+import { MAX_FILE_MB, fetchImageBytes, formatMB, uploadImageWithInfo } from "../images";
 
-/** Picks a picture, uploads it straight away and reports its id through onChange. */
-export default function ImageInput({ label, value, onChange, hint, shape = "wide" }) {
+const dims = (d) => `${d.width} × ${d.height} px`;
+
+/** Picks a picture, uploads it straight away and reports its id through onChange. Shows its size. */
+export default function ImageInput({ label, value, onChange, hint, recommended }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Size details of the picture shown: { id, original?, uploaded: { bytes, width, height } }
+  const [info, setInfo] = useState(null);
+  const [savedBytes, setSavedBytes] = useState(null); // { id, bytes } for a picture uploaded earlier
+  const [savedDims, setSavedDims] = useState(null); // { id, width, height }
+
+  const fresh = info?.id === value ? info : null;
+
+  // For a picture saved earlier, ask the server how big the file is.
+  useEffect(() => {
+    if (!value || fresh) return undefined;
+    let ignore = false;
+    fetchImageBytes(value).then((bytes) => {
+      if (!ignore) setSavedBytes({ id: value, bytes });
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [value, fresh]);
 
   const choose = async (e) => {
     const file = e.target.files?.[0];
@@ -14,7 +34,9 @@ export default function ImageInput({ label, value, onChange, hint, shape = "wide
     setBusy(true);
     setError("");
     try {
-      onChange(await uploadImage(file));
+      const result = await uploadImageWithInfo(file);
+      setInfo(result);
+      onChange(result.id);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -22,12 +44,42 @@ export default function ImageInput({ label, value, onChange, hint, shape = "wide
     }
   };
 
+  let details = null;
+  if (fresh) {
+    const shrunk = fresh.original.bytes !== fresh.uploaded.bytes || fresh.original.width !== fresh.uploaded.width;
+    details = (
+      <>
+        <span>
+          <strong>Uploaded:</strong> {formatMB(fresh.uploaded.bytes)} · {dims(fresh.uploaded)}
+        </span>
+        {shrunk && (
+          <span className="muted">
+            Your file: {formatMB(fresh.original.bytes)} · {dims(fresh.original)} (resized automatically)
+          </span>
+        )}
+      </>
+    );
+  } else if (value) {
+    const bytes = savedBytes?.id === value ? savedBytes.bytes : null;
+    const size = savedDims?.id === value ? savedDims : null;
+    details = (
+      <span>
+        <strong>Current image:</strong> {bytes ? formatMB(bytes) : "…"}
+        {size && ` · ${dims(size)}`}
+      </span>
+    );
+  }
+
   return (
     <div className="field">
       <span>{label}</span>
-      <div className={`image-input image-input-${shape}`}>
+      <div className="image-input">
         {value ? (
-          <img src={imageUrl(value)} alt="" />
+          <img
+            src={imageUrl(value)}
+            alt=""
+            onLoad={(e) => setSavedDims({ id: value, width: e.target.naturalWidth, height: e.target.naturalHeight })}
+          />
         ) : (
           <div className="image-input-empty">{busy ? "Uploading…" : "No image yet"}</div>
         )}
@@ -42,6 +94,11 @@ export default function ImageInput({ label, value, onChange, hint, shape = "wide
           />
         </label>
       </div>
+      {details && <div className="image-info">{details}</div>}
+      <small className="hint">
+        JPG, PNG or WebP, up to {MAX_FILE_MB} MB.
+        {recommended && ` Best size: ${recommended}.`} Large photos are resized to 1600 px automatically.
+      </small>
       {hint && <small className="hint">{hint}</small>}
       {error && (
         <small className="field-error" role="alert">

@@ -5,13 +5,51 @@ import { FIELD_TYPES } from "./models/Event.js";
 export const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
 export const isObjectId = (value) => /^[a-f\d]{24}$/i.test(String(value));
 
+// Names people see in error messages, instead of the field names used in code.
+const LABELS = {
+  name: "Name",
+  email: "Email",
+  password: "Password",
+  description: "Description",
+  contactEmail: "Contact email",
+  coverImageId: "Cover image",
+  title: "Event title",
+  eventDate: "Date and time",
+  venue: "Venue",
+  capacity: "Maximum registrations",
+  registrationDeadline: "Registration closing time",
+  imageId: "Image",
+  clubId: "Club",
+  eventId: "Event",
+  caption: "Caption",
+  role: "Role",
+  fields: "Questions",
+  label: "Question",
+  type: "Answer type",
+  options: "Options",
+};
+
+/** Turns the first validation problem into a plain sentence, e.g. "Contact email is required". */
+function describeIssue(issue) {
+  const path = issue.path;
+  const key = [...path].reverse().find((p) => typeof p === "string");
+  const label = LABELS[key] ?? "This field";
+  const questionIndex = path[0] === "fields" && typeof path[1] === "number" ? path[1] : null;
+  const prefix = questionIndex !== null ? `Question ${questionIndex + 1}: ` : "";
+
+  if (issue.code === "invalid_type" && (issue.received === "undefined" || issue.received === "null")) {
+    return `${prefix}${label} is required`;
+  }
+  if (issue.code === "invalid_type" || issue.message === "Invalid id" || issue.code === "invalid_enum_value") {
+    return `${prefix}${label} is not valid`;
+  }
+  // Messages written in the schemas below are already plain sentences.
+  return `${prefix}${issue.message}`;
+}
+
 export function parse(schema, data) {
   const result = schema.safeParse(data ?? {});
-  if (!result.success) {
-    const issue = result.error.issues[0];
-    const field = issue.path.join(".");
-    throw new HttpError(400, field ? `${field}: ${issue.message}` : issue.message);
-  }
+  if (!result.success) throw new HttpError(400, describeIssue(result.error.issues[0]));
   return result.data;
 }
 

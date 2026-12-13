@@ -60,7 +60,8 @@ export default function ClubForm({ initial, submitLabel, onSubmit, onCancel }) {
           label="Cover image"
           value={values.coverImageId}
           onChange={(id) => setValues((v) => ({ ...v, coverImageId: id }))}
-          hint="Shown at the top of the club page. A wide photo works best."
+          recommended="1600 × 600 px (wide, about 3 : 1)"
+          hint="Shown at the top of the club page."
         />
       </div>
       <div className="form-full">

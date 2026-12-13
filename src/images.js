@@ -1,16 +1,24 @@
-import { api } from "./api";
+import { api, imageUrl } from "./api";
+
+export const MAX_FILE_MB = 25; // largest photo people may pick
+const MAX_SIDE = 1600; // longest side after shrinking
+
+export const formatMB = (bytes) => `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 
 /** Shrinks a photo in the browser (longest side 1600px, JPEG) so uploads stay small and fast. */
-async function shrinkImage(file, maxSide = 1600) {
+async function shrinkImage(file) {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("Choose a JPG, PNG or WebP image.");
-  if (file.size > 25 * 1024 * 1024) throw new Error("That image is too large (25 MB at most).");
+  if (file.size > MAX_FILE_MB * 1024 * 1024) {
+    throw new Error(`That image is ${formatMB(file.size)}. The limit is ${MAX_FILE_MB} MB.`);
+  }
   let bitmap;
   try {
     bitmap = await createImageBitmap(file);
   } catch {
     throw new Error("Could not read that image. Try a different file.");
   }
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const original = { bytes: file.size, width: bitmap.width, height: bitmap.height };
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const width = Math.round(bitmap.width * scale);
   const height = Math.round(bitmap.height * scale);
   const canvas = document.createElement("canvas");
@@ -23,12 +31,28 @@ async function shrinkImage(file, maxSide = 1600) {
   bitmap.close?.();
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
   if (!blob) throw new Error("Could not read that image. Try a different file.");
-  return blob;
+  return { blob, original, uploaded: { bytes: blob.size, width, height } };
+}
+
+/** Uploads a picture. Returns its id plus the size before and after shrinking. */
+export async function uploadImageWithInfo(file) {
+  const { blob, original, uploaded } = await shrinkImage(file);
+  const { id } = await api.upload("/images", blob);
+  return { id, original, uploaded };
 }
 
 /** Uploads a picture and returns its id. */
 export async function uploadImage(file) {
-  const blob = await shrinkImage(file);
-  const { id } = await api.upload("/images", blob);
-  return id;
+  return (await uploadImageWithInfo(file)).id;
+}
+
+/** File size in bytes of an image that is already uploaded (null if unknown). */
+export async function fetchImageBytes(id) {
+  try {
+    const res = await fetch(imageUrl(id), { method: "HEAD" });
+    const length = Number(res.headers.get("content-length"));
+    return res.ok && length > 0 ? length : null;
+  } catch {
+    return null;
+  }
 }

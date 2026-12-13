@@ -91,6 +91,7 @@ export default function EventForm({ event, clubId, onSubmit, onCancel }) {
           label="Event image"
           value={values.imageId}
           onChange={(id) => setValues((v) => ({ ...v, imageId: id }))}
+          recommended="1600 × 900 px (16 : 9)"
           hint="Shown on the event card and event page."
         />
       </div>

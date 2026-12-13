@@ -632,6 +632,11 @@ a.detail-kicker:hover { text-decoration: underline; }
 .image-input img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .image-input-empty { height: 100%; display: grid; place-items: center; color: var(--muted); font-weight: 400; }
 .image-input .image-input-btn { position: absolute; right: 10px; bottom: 10px; }
+.image-info {
+  display: grid; gap: 0.1rem; font-size: 0.88rem; font-weight: 400;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 0.45rem 0.65rem;
+}
+.image-info strong { font-weight: 700; }
 
 .builder {
   border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem 1.1rem; margin: 0.5rem 0 1.2rem;
