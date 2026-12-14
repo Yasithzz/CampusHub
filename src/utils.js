@@ -1,5 +1,24 @@
 export const isPast = (iso) => new Date(iso).getTime() < Date.now();
 
+// Events have a start time but no end time, so an event counts as happening for this
+// many hours after it starts.
+export const LIVE_HOURS = 3;
+
+/** True from the moment an event starts until LIVE_HOURS later (never for a cancelled one). */
+export function isLive(event, now = Date.now()) {
+  const start = new Date(event.eventDate).getTime();
+  return !event.cancelled && start <= now && now < start + LIVE_HOURS * 3600000;
+}
+
+/** "started 25 min ago", "started 2 hours ago". */
+export function startedAgo(iso, now = Date.now()) {
+  const minutes = Math.max(Math.round((now - new Date(iso).getTime()) / 60000), 0);
+  if (minutes < 1) return "starting now";
+  if (minutes < 60) return `started ${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return `started ${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+}
+
 export const formatDateTime = (iso) =>
   new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
@@ -43,6 +62,7 @@ export function eventStatus(event) {
   const left = Math.max(event.capacity - event.registeredCount, 0);
   const percent = (event.registeredCount / event.capacity) * 100;
   if (event.cancelled) return { label: "Cancelled", tone: "cancelled" };
+  if (isLive(event)) return { label: "Live now", tone: "live" };
   if (isPast(event.eventDate)) return { label: "Finished", tone: "muted" };
   if (left === 0) return { label: "Full", tone: "full" };
   if (!event.registrationOpen) return { label: "Registration closed", tone: "closed" };

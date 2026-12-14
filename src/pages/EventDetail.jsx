@@ -3,7 +3,8 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
-import { canManageClub, formatDate, formatShort, formatTime, isPast } from "../utils";
+import { useNow } from "../useNow";
+import { canManageClub, formatDate, formatShort, formatTime, isLive, isPast, startedAgo } from "../utils";
 import Gallery from "../components/Gallery";
 import Notice from "../components/Notice";
 import StudentIdInput from "../components/StudentIdInput";
@@ -72,6 +73,7 @@ export default function EventDetail() {
     return { event, club, registered: mine.some((e) => e.id === id) };
   }, [id, user]);
   const { data, error: loadError, reload } = useLoad(loader);
+  useNow(); // re-check every half minute whether the event has started
 
   const [answers, setAnswers] = useState({});
   const [studentId, setStudentId] = useState(""); // only asked of older accounts without one
@@ -92,6 +94,7 @@ export default function EventDetail() {
   }
 
   const { event, club, registered } = data;
+  const live = isLive(event);
   const past = isPast(event.eventDate);
   const left = Math.max(event.capacity - event.registeredCount, 0);
   const photos = club.gallery.filter((p) => p.eventId === event.id);
@@ -129,6 +132,16 @@ export default function EventDetail() {
       <p className="box-note">
         This event was cancelled{registered ? ", so your registration no longer counts" : ""}. Look for other events
         from {event.clubName}.
+      </p>
+    );
+  } else if (live) {
+    box = (
+      <p className="box-note live-note">
+        <span className="live-dot" aria-hidden="true" />
+        <span>
+          <strong>Happening now</strong> at {event.venue}, {startedAgo(event.eventDate)}.
+          {registered ? " You're registered: have your student ID ready." : ""}
+        </span>
       </p>
     );
   } else if (past) {

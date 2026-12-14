@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
-import { formatShort, isPast } from "../utils";
+import { LIVE_HOURS, formatShort, isLive, isPast } from "../utils";
+import { useNow } from "../useNow";
 import Avatar from "../components/Avatar";
 import ClubCard from "../components/ClubCard";
 import EventCard from "../components/EventCard";
@@ -145,11 +146,15 @@ export default function Home() {
           .slice(0, 3)
           .filter((r) => byId.has(r.club.id))
           .map((r) => ({ ...byId.get(r.club.id), rank: r.rank, points: r.points }));
-        setData({ upcoming, clubs, topClubs, members, spotlight });
+        setData({ events, upcoming, clubs, topClubs, members, spotlight });
       })
       .catch((e) => setError(e.message));
   }, []);
 
+  const now = useNow();
+  const live = (data?.events ?? []).filter((e) => isLive(e, now));
+  // Leave out events that have just started from "what's next".
+  const upcoming = (data?.upcoming ?? []).filter((e) => new Date(e.eventDate).getTime() > now);
   const firstName = user?.name.split(/\s+/)[0];
 
   return (
@@ -166,8 +171,10 @@ export default function Home() {
           <div className="hero-copy">
             <span className="live-pill">
               <span className="live-dot" aria-hidden="true" />
-              {data?.upcoming.length
-                ? `${data.upcoming.length} ${data.upcoming.length === 1 ? "event" : "events"} coming up on campus`
+              {live.length
+                ? `${live.length} ${live.length === 1 ? "event" : "events"} happening right now`
+                : upcoming.length
+                ? `${upcoming.length} ${upcoming.length === 1 ? "event" : "events"} coming up on campus`
                 : "Campus events & student clubs"}
             </span>
             <h1>
@@ -191,9 +198,9 @@ export default function Home() {
                 </Link>
               )}
             </div>
-            {data?.upcoming.length > 0 && <NextUp event={data.upcoming[0]} />}
+            {upcoming.length > 0 && <NextUp event={upcoming[0]} />}
           </div>
-          <HeroCards events={(data?.spotlight.length ? data.spotlight : data?.upcoming ?? []).slice(0, 3)} />
+          <HeroCards events={(data?.spotlight.length ? data.spotlight : upcoming).slice(0, 3)} />
         </div>
       </section>
 
@@ -217,6 +224,29 @@ export default function Home() {
       )}
 
       <Notice>{error}</Notice>
+
+      {live.length > 0 && (
+        <section className="band band-live" aria-labelledby="happening-now">
+          <div className="band-inner">
+            <div className="section-head">
+              <div>
+                <span className="kicker kicker-live">
+                  <span className="live-dot" aria-hidden="true" /> Live on campus
+                </span>
+                <h2 id="happening-now" className="display-title">
+                  Happening now
+                </h2>
+              </div>
+              <span className="section-note">Started in the last {LIVE_HOURS} hours. Head over if you're nearby.</span>
+            </div>
+            <div className="ecard-grid">
+              {live.map((event) => (
+                <EventCard key={event.id} event={event} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {data?.spotlight.length > 0 && (
         <section className="band band-light" aria-labelledby="spotlight">
@@ -272,7 +302,7 @@ export default function Home() {
               What's on next
             </h2>
           </div>
-          {data?.upcoming.length > 0 && (
+          {upcoming.length > 0 && (
             <Link to="/events" className="pill-link">
               See all events <Icon name="arrow" size={16} />
             </Link>
@@ -285,11 +315,11 @@ export default function Home() {
             ))}
           </div>
         )}
-        {data?.upcoming.length === 0 && (
+        {data && upcoming.length === 0 && (
           <p className="empty">No upcoming events yet. Check back soon, or join a club to hear first.</p>
         )}
         <div className="ecard-grid">
-          {data?.upcoming.slice(0, 6).map((event, i) => (
+          {upcoming.slice(0, 6).map((event, i) => (
             <Reveal key={event.id} delay={(i % 3) * 90}>
               <EventCard event={event} />
             </Reveal>

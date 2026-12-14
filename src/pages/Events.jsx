@@ -3,7 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
-import { isPast } from "../utils";
+import { useNow } from "../useNow";
+import { LIVE_HOURS, isLive, isPast } from "../utils";
 import Avatar from "../components/Avatar";
 import EventCard from "../components/EventCard";
 import Icon from "../components/Icon";
@@ -47,6 +48,7 @@ export default function Events() {
   }, [clubId, search, user]);
 
   const { data, error: loadError, reload } = useLoad(loader);
+  const now = useNow();
   const events = data?.events ?? null;
   const clubs = data?.clubs ?? [];
   const myIds = data?.myIds ?? new Set();
@@ -64,9 +66,12 @@ export default function Events() {
     }
   };
 
-  const visible = (events || [])
-    .filter((e) => (when === "past" ? isPast(e.eventDate) : !isPast(e.eventDate)))
-    .filter((e) => !mineOnly || myIds.has(e.id));
+  const mine = (events || []).filter((e) => !mineOnly || myIds.has(e.id));
+  // Started in the last few hours: shown on their own above what is coming up.
+  const live = when === "upcoming" ? mine.filter((e) => isLive(e, now)) : [];
+  const visible = mine.filter((e) =>
+    when === "past" ? isPast(e.eventDate) && !isLive(e, now) : !isPast(e.eventDate)
+  );
   if (when === "past") visible.reverse();
 
   // Group by month, in the order the events come.
@@ -77,6 +82,39 @@ export default function Events() {
     groups.at(-1).events.push(event);
   }
   const canSeeMine = user && user.role !== "SUPER_ADMIN";
+
+  const renderCard = (event, i) => {
+    const registered = myIds.has(event.id);
+    const past = isPast(event.eventDate);
+    const canRegister = user && canSeeMine && !registered && !past && event.registrationOpen;
+    return (
+      <Reveal key={event.id} delay={(i % 3) * 70}>
+        <EventCard event={event} registered={registered}>
+          {canRegister ? (
+            <Link to={`/events/${event.id}`} className="btn btn-primary btn-small">
+              Register
+            </Link>
+          ) : (
+            <Link to={`/events/${event.id}`} className="btn btn-ghost btn-small">
+              Details
+            </Link>
+          )}
+          {registered && !past && !event.cancelled && (
+            <button
+              type="button"
+              className="btn btn-quiet btn-small"
+              onClick={() =>
+                window.confirm(`Cancel your registration for "${event.title}"?`) &&
+                act(() => api.del(`/events/${event.id}/register`), "Registration cancelled.")
+              }
+            >
+              Cancel
+            </button>
+          )}
+        </EventCard>
+      </Reveal>
+    );
+  };
 
   return (
     <>
@@ -181,7 +219,7 @@ export default function Events() {
           ))}
         </div>
       )}
-      {events && visible.length === 0 && (
+      {events && visible.length === 0 && live.length === 0 && (
         <div className="empty empty-big">
           <Icon name="calendar" size={34} />
           <p>
@@ -206,42 +244,21 @@ export default function Events() {
         </div>
       )}
 
+      {live.length > 0 && (
+        <section className="live-group" aria-labelledby="live-now">
+          <h2 id="live-now" className="live-title">
+            <span className="live-dot" aria-hidden="true" /> Happening now
+            <small>Started in the last {LIVE_HOURS} hours</small>
+          </h2>
+          <div className="ecard-grid">{live.map(renderCard)}</div>
+        </section>
+      )}
+
       {groups.map((group) => (
         <section key={group.key} className="month-group" aria-label={group.label}>
           <h2 className="month-title">{group.label}</h2>
           <div className="ecard-grid">
-            {group.events.map((event, i) => {
-              const registered = myIds.has(event.id);
-              const past = isPast(event.eventDate);
-              const canRegister = user && canSeeMine && !registered && !past && event.registrationOpen;
-              return (
-                <Reveal key={event.id} delay={(i % 3) * 70}>
-                  <EventCard event={event} registered={registered}>
-                    {canRegister ? (
-                      <Link to={`/events/${event.id}`} className="btn btn-primary btn-small">
-                        Register
-                      </Link>
-                    ) : (
-                      <Link to={`/events/${event.id}`} className="btn btn-ghost btn-small">
-                        Details
-                      </Link>
-                    )}
-                    {registered && !past && !event.cancelled && (
-                      <button
-                        type="button"
-                        className="btn btn-quiet btn-small"
-                        onClick={() =>
-                          window.confirm(`Cancel your registration for "${event.title}"?`) &&
-                          act(() => api.del(`/events/${event.id}/register`), "Registration cancelled.")
-                        }
-                      >
-                        Cancel
-                      </button>
-                    )}
-                  </EventCard>
-                </Reveal>
-              );
-            })}
+            {group.events.map(renderCard)}
           </div>
         </section>
       ))}

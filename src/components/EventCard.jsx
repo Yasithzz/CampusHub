@@ -1,19 +1,20 @@
 import { Link } from "react-router-dom";
 import { imageUrl } from "../api";
-import { eventStatus, formatTime, isPast } from "../utils";
+import { eventStatus, formatTime, isLive, isPast } from "../utils";
 import Icon from "./Icon";
 
 /** An event as a card with its picture: used in grids on the home and events pages. */
 export default function EventCard({ event, registered = false, children }) {
   const date = new Date(event.eventDate);
-  const past = isPast(event.eventDate);
+  const live = isLive(event);
+  const past = isPast(event.eventDate) && !live;
   const left = Math.max(event.capacity - event.registeredCount, 0);
   const percent = Math.min(100, Math.round((event.registeredCount / event.capacity) * 100));
   const status = eventStatus(event);
   const link = `/events/${event.id}`;
 
   return (
-    <article className={`ecard${past || event.cancelled ? " is-dim" : ""}`}>
+    <article className={`ecard${past || event.cancelled ? " is-dim" : ""}${live ? " is-live" : ""}`}>
       <Link to={link} className="ecard-media" tabIndex={-1} aria-hidden="true">
         {event.imageId ? (
           <img src={imageUrl(event.imageId)} alt="" loading="lazy" />
@@ -25,14 +26,19 @@ export default function EventCard({ event, registered = false, children }) {
           <span className="ecard-month">{date.toLocaleString([], { month: "short" })}</span>
         </span>
         <span className="ecard-tags">
-          {event.featured && !past && !event.cancelled && <span className="tag tag-featured">★ Featured</span>}
+          {event.featured && !past && !live && !event.cancelled && <span className="tag tag-featured">★ Featured</span>}
           {registered && (
             <span className="tag tag-going">
               <Icon name="check" size={13} /> Going
             </span>
           )}
-          {status && <span className={`tag tag-${status.tone}`}>{status.label}</span>}
-          {event.postponedFrom && !event.cancelled && !past && <span className="tag tag-postponed">Postponed</span>}
+          {status && (
+            <span className={`tag tag-${status.tone}`}>
+              {status.tone === "live" && <span className="live-dot" aria-hidden="true" />}
+              {status.label}
+            </span>
+          )}
+          {event.postponedFrom && !event.cancelled && !past && !live && <span className="tag tag-postponed">Postponed</span>}
         </span>
       </Link>
       <div className="ecard-body">
@@ -56,7 +62,13 @@ export default function EventCard({ event, registered = false, children }) {
               <span className={percent >= 85 ? "hot" : ""} style={{ width: `${percent}%` }} />
             </span>
             <small>
-              {event.cancelled ? "Cancelled" : past ? "Finished" : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
+              {event.cancelled
+                ? "Cancelled"
+                : live
+                  ? `Happening now · ${event.registeredCount} going`
+                  : past
+                    ? "Finished"
+                    : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
             </small>
           </div>
           {children && <div className="ecard-actions">{children}</div>}

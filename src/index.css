@@ -1684,3 +1684,56 @@ h1, h2, h3 { letter-spacing: -0.025em; }
 .photo-me .bg-photo { object-position: center 22%; }
 .photo-me .me-avatar { box-shadow: 0 0 0 4px rgb(255 255 255 / 0.2), 0 12px 30px -8px rgb(0 0 0 / 0.6); }
 .photo-me .me-hello h1 { text-shadow: 0 2px 20px rgb(0 0 0 / 0.35); }
+
+/* ---------- happening now ---------- */
+:root { --live: #f0336b; --live-tint: #ffe4ec; }
+.tag-live, .kicker-live, .live-title, .live-note { --dot: var(--live); }
+.tag-live .live-dot, .kicker-live .live-dot, .live-title .live-dot, .live-note .live-dot {
+  background: var(--dot); width: 8px; height: 8px;
+}
+.tag-live .live-dot::after, .kicker-live .live-dot::after, .live-title .live-dot::after, .live-note .live-dot::after {
+  border-color: var(--dot); inset: -4px;
+}
+.tag-live { background: var(--live); color: #fff; gap: 0.4rem; }
+.tag-live .live-dot { background: #fff; }
+.tag-live .live-dot::after { border-color: #fff; }
+.kicker-live { color: var(--live); gap: 0.5rem; }
+
+.ecard.is-live { border-color: rgb(240 51 107 / 0.45); box-shadow: 0 0 0 3px rgb(240 51 107 / 0.12), var(--shadow); }
+.ecard.is-live .meter span { background: linear-gradient(90deg, #f0336b, #ff8a5c); }
+.ecard.is-live .ecard-seats small { color: var(--live); font-weight: 700; }
+.event-row.is-live { border-color: rgb(240 51 107 / 0.45); box-shadow: 0 0 0 3px rgb(240 51 107 / 0.1); }
+.badge-live { background: var(--live); color: #fff; }
+
+.live-group {
+  margin: 0.5rem 0 1.5rem; padding: 1.25rem; border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #fff0f4, #fff7f0); border: 1px solid rgb(240 51 107 / 0.25);
+}
+.live-title {
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0 0 1rem;
+  font-size: 1.3rem; color: var(--live);
+}
+.live-title small { font-family: var(--font-body); font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+
+.live-note {
+  display: flex; gap: 0.7rem; align-items: flex-start; background: var(--live-tint); color: #8c1238;
+  border-radius: var(--radius); padding: 0.85rem 1rem;
+}
+.live-note .live-dot { margin-top: 0.45rem; flex: none; }
+
+/* Home band: a warm wash so it stands apart from the rest */
+.band-live {
+  background:
+    radial-gradient(520px 280px at 0% 0%, rgb(240 51 107 / 0.14), transparent 70%),
+    radial-gradient(520px 280px at 100% 100%, rgb(255 138 92 / 0.12), transparent 70%),
+    #fff7f8;
+  border-bottom: 1px solid rgb(240 51 107 / 0.15);
+}
+
+/* My space: the event the student is at right now */
+.ticket-live { border-color: rgb(240 51 107 / 0.4); box-shadow: 0 0 0 4px rgb(240 51 107 / 0.1), var(--shadow); }
+.ticket-live .ticket-stub { background: var(--live); color: #fff; border-left-color: rgb(255 255 255 / 0.5); }
+.ticket-live .ticket-stub strong { font-size: 1.9rem; }
+@media (max-width: 760px) {
+  .ticket-live .ticket-stub { border-top-color: rgb(255 255 255 / 0.5); }
+}

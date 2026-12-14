@@ -1,24 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
-import { formatDate, formatTime, greeting, isPast, roleLabel, timeUntil } from "../utils";
+import { useNow } from "../useNow";
+import { formatDate, formatTime, greeting, isLive, isPast, roleLabel, startedAgo, timeUntil } from "../utils";
 import Avatar from "../components/Avatar";
 import EventRow from "../components/EventRow";
 import Icon from "../components/Icon";
 import Notice from "../components/Notice";
 import Reveal from "../components/Reveal";
-
-/** The time now, refreshed every minute, for the countdown. */
-function useNow() {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
 
 export default function MySpace() {
   const { user } = useAuth();
@@ -33,8 +24,10 @@ export default function MySpace() {
   const error = actionError || loadError;
 
   const events = data?.events ?? [];
-  const upcoming = events.filter((e) => !isPast(e.eventDate) && !e.cancelled);
-  const past = events.filter((e) => isPast(e.eventDate) || e.cancelled).reverse();
+  const started = (e) => new Date(e.eventDate).getTime() <= now;
+  const liveNow = events.filter((e) => isLive(e, now));
+  const upcoming = events.filter((e) => !started(e) && !e.cancelled);
+  const past = events.filter((e) => (started(e) && !isLive(e, now)) || e.cancelled).reverse();
   const next = upcoming[0];
   const list = tab === "upcoming" ? upcoming : past;
 
@@ -85,7 +78,7 @@ export default function MySpace() {
           {[
             ["ticket", "Coming up", upcoming.length],
             ["users", "Clubs joined", data.clubs.length],
-            ["check", "Events attended", events.filter((e) => isPast(e.eventDate) && !e.cancelled).length],
+            ["check", "Events attended", events.filter((e) => isPast(e.eventDate) && !e.cancelled && !isLive(e, now)).length],
             ["clock", "Join requests waiting", data.waiting.length],
           ].map(([icon, label, value], i) => (
             <Reveal key={label} delay={i * 60} className="stat-tile">
@@ -98,6 +91,36 @@ export default function MySpace() {
           ))}
         </dl>
       )}
+
+      {liveNow.map((event) => (
+        <section key={event.id} className="ticket ticket-live" aria-label="Happening now">
+          <Link to={`/events/${event.id}`} className="ticket-media" tabIndex={-1} aria-hidden="true">
+            {event.imageId ? <img src={imageUrl(event.imageId)} alt="" /> : <span className="hero-fallback" />}
+          </Link>
+          <div className="ticket-body">
+            <span className="kicker kicker-live">
+              <span className="live-dot" aria-hidden="true" /> Happening now · {startedAgo(event.eventDate, now)}
+            </span>
+            <h2>
+              <Link to={`/events/${event.id}`}>{event.title}</Link>
+            </h2>
+            <p className="ticket-meta">
+              <span>
+                <Icon name="clock" size={16} /> Started {formatTime(event.eventDate)}
+              </span>
+              <span>
+                <Icon name="pin" size={16} /> {event.venue}
+              </span>
+            </p>
+            <p className="ticket-club">{event.clubName}</p>
+          </div>
+          <div className="ticket-stub" aria-hidden="true">
+            <span>ON</span>
+            <strong>NOW</strong>
+            <span>{user.studentId || "STUDENT"}</span>
+          </div>
+        </section>
+      ))}
 
       {next && (
         <Reveal as="section" className="ticket" aria-label="Your next event">

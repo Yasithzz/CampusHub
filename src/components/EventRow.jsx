@@ -1,17 +1,18 @@
 import { Link } from "react-router-dom";
 import { imageUrl } from "../api";
-import { eventStatus, formatShort, isPast } from "../utils";
+import { eventStatus, formatShort, isLive, isPast } from "../utils";
 
 export default function EventRow({ event, children }) {
   const date = new Date(event.eventDate);
-  const past = isPast(event.eventDate);
+  const live = isLive(event);
+  const past = isPast(event.eventDate) && !live;
   const left = Math.max(event.capacity - event.registeredCount, 0);
   const percent = Math.min(100, Math.round((event.registeredCount / event.capacity) * 100));
   const status = eventStatus(event);
   const link = `/events/${event.id}`;
 
   return (
-    <article className={`event-row${past || event.cancelled ? " past" : ""}${event.imageId ? " with-image" : ""}`}>
+    <article className={`event-row${past || event.cancelled ? " past" : ""}${event.imageId ? " with-image" : ""}${live ? " is-live" : ""}`}>
       <Link to={link} className={event.imageId ? "event-media has-image" : "event-media"} tabIndex={-1} aria-hidden="true">
         {event.imageId && <img src={imageUrl(event.imageId)} alt="" loading="lazy" />}
         <span className="date-block">
@@ -26,9 +27,9 @@ export default function EventRow({ event, children }) {
           <h3>
             <Link to={link}>{event.title}</Link>
           </h3>
-          {event.featured && !past && <span className="badge badge-featured">★ Featured</span>}
+          {event.featured && !past && !live && <span className="badge badge-featured">★ Featured</span>}
           {status && <span className={`badge badge-${status.tone}`}>{status.label}</span>}
-          {event.postponedFrom && !event.cancelled && !past && (
+          {event.postponedFrom && !event.cancelled && !past && !live && (
             <span className="badge badge-postponed" title={`First planned for ${formatShort(event.postponedFrom)}`}>
               Postponed
             </span>
@@ -48,9 +49,9 @@ export default function EventRow({ event, children }) {
             <span className={percent >= 85 ? "hot" : ""} style={{ width: `${percent}%` }} />
           </div>
           <small>
-            {event.cancelled ? "Cancelled" : past ? "Finished" : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
+            {event.cancelled ? "Cancelled" : live ? "Happening now" : past ? "Finished" : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
           </small>
-          {!past && event.registrationOpen && (
+          {!past && !live && event.registrationOpen && (
             <small className="seats-deadline">Registration closes {formatShort(event.registrationDeadline)}</small>
           )}
         </div>
