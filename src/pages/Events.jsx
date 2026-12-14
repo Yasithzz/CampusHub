@@ -80,7 +80,8 @@ export default function Events() {
 
   return (
     <>
-      <header className="page-banner">
+      <header className="page-banner has-photo">
+        <img className="bg-photo" src="/images/banner-events.webp" alt="" />
         <div className="aurora aurora-soft" aria-hidden="true">
           <span />
           <span />

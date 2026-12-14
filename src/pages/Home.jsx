@@ -111,7 +111,8 @@ export default function Home() {
 
   return (
     <>
-      <section className="home-hero">
+      <section className="home-hero has-photo">
+        <img className="bg-photo" src="/images/hero-campus.webp" alt="" fetchPriority="high" />
         <div className="aurora" aria-hidden="true">
           <span />
           <span />

@@ -1561,3 +1561,25 @@ h1, h2, h3 { letter-spacing: -0.025em; }
   /* Very narrow phones: the mark alone; the name stays for screen readers */
   .topbar .wordmark { font-size: 0; }
 }
+
+/* ---------- photo backgrounds for the home hero and page banners ---------- */
+.has-photo .bg-photo {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -4;
+  animation: photo-zoom 24s ease-out both;
+}
+.photo-low .bg-photo { object-position: center 62%; }
+.has-photo::before {
+  content: ""; position: absolute; inset: 0; z-index: -3;
+  background:
+    linear-gradient(90deg, rgb(12 10 29 / 0.94) 0%, rgb(12 10 29 / 0.78) 45%, rgb(12 10 29 / 0.35) 100%),
+    linear-gradient(0deg, rgb(12 10 29 / 0.7), transparent 45%);
+}
+.has-photo .aurora span { opacity: 0.32; }
+.home-hero.has-photo::after {
+  content: ""; position: absolute; inset: auto 0 0; height: 90px; z-index: -1;
+  background: linear-gradient(transparent, rgb(12 10 29 / 0.55));
+}
+@keyframes photo-zoom { from { transform: scale(1.12); } to { transform: scale(1); } }
+@media (max-width: 760px) {
+  .has-photo::before { background: linear-gradient(0deg, rgb(12 10 29 / 0.95) 10%, rgb(12 10 29 / 0.7) 100%); }
+}
