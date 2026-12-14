@@ -1033,6 +1033,49 @@ describe("CampusHub API", () => {
     assert.equal((await latest()).id, note.id);
   });
 
+  it("link previews show an event's or club's title and picture", async () => {
+    const owner = await User.findOne();
+    const club = await Club.create({ name: "Preview Club", nameLower: "preview club", description: "We <test> previews." });
+    const imageId = new mongoose.Types.ObjectId();
+    const event = await Event.create({
+      title: 'Hack "Night" & Day',
+      description: "Bring a laptop.",
+      eventDate: new Date(futureDate(3)),
+      venue: "Lab 3",
+      capacity: 10,
+      seatsLeft: 10,
+      image: imageId,
+      club: club._id,
+      createdBy: owner?._id,
+    });
+    const page = async (path) => {
+      const res = await fetch(`${base}${path}`);
+      return { status: res.status, type: res.headers.get("content-type"), html: await res.text() };
+    };
+
+    // vercel.json rewrites a preview bot's /events/:id to /api?share=events&id=:id.
+    const shared = await page(`/api?share=events&id=${event.id}`);
+    assert.equal(shared.status, 200);
+    assert.match(shared.type, /text\/html/);
+    assert.match(shared.html, /<meta property="og:title" content="Hack &quot;Night&quot; &amp; Day" \/>/);
+    assert.match(shared.html, new RegExp(`og:image" content="http://[^"]+/api/images/${imageId}"`));
+    assert.match(shared.html, new RegExp(`og:url" content="http://[^"]+/events/${event.id}"`));
+    assert.match(shared.html, /og:description" content="[^"]*Lab 3 · Preview Club\. Bring a laptop\./);
+
+    // A club without a cover falls back to the default picture; text is escaped.
+    const clubPage = await page(`/api?share=clubs&id=${club.id}`);
+    assert.match(clubPage.html, /og:image" content="http:\/\/[^"]+\/images\/og-default\.jpg"/);
+    assert.match(clubPage.html, /We &lt;test&gt; previews\./);
+
+    // Unknown ids still get a page, and the share switch only works on rewritten requests.
+    assert.match((await page("/api?share=events&id=nope")).html, /og:title" content="CampusHub"/);
+    assert.equal((await call("GET", `/api/events?share=events&id=${event.id}`)).status, 200);
+    assert.ok(Array.isArray((await call("GET", `/api/events?share=events&id=${event.id}`)).data));
+
+    await Event.deleteOne({ _id: event._id });
+    await Club.deleteOne({ _id: club._id });
+  });
+
   it("unknown API routes return JSON 404", async () => {
     const res = await call("GET", "/api/nope");
     assert.equal(res.status, 404);

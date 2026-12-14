@@ -8,10 +8,22 @@ import clubRoutes from "./routes/clubs.js";
 import eventRoutes from "./routes/events.js";
 import adminRoutes from "./routes/admin.js";
 import imageRoutes from "./routes/images.js";
+import shareRoutes from "./routes/share.js";
 
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "100kb" }));
+
+// Link preview bots asking for an event or club page are rewritten to /api?share=events&id=...
+// by vercel.json; hand those to the share routes.
+app.use((req, res, next) => {
+  const { share, id } = req.query;
+  const fromRewrite = ["/", "/api", "/api/"].includes(req.path) || /^\/(events|clubs)\/[^/]+$/.test(req.path);
+  if (fromRewrite && (share === "events" || share === "clubs") && typeof id === "string" && /^[\w-]{1,64}$/.test(id)) {
+    req.url = `/api/share/${share}/${id}`;
+  }
+  next();
+});
 
 // On Vercel the request is rewritten to /api; make sure routes always see the /api prefix.
 app.use((req, res, next) => {
@@ -37,6 +49,7 @@ app.use("/api/clubs", clubRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/images", imageRoutes);
+app.use("/api/share", shareRoutes);
 
 app.use("/api", (req, res) => res.status(404).json({ message: "Not found" }));
 app.use(errorHandler);
