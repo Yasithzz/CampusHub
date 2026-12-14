@@ -19,7 +19,7 @@ const WORDS = ["next event", "people", "club", "passion"];
 const WALL_FILTERS = [
   ["all", "Everything"],
   ["events", "Events"],
-  ["albums", "Photo albums"],
+  ["albums", "Photo albums & media"],
 ];
 
 /** Upcoming events and new albums taken turn about, so both show near the top. */
