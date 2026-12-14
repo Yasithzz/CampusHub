@@ -9,6 +9,7 @@ A full-stack platform where university students discover campus events, join clu
 ## Features
 
 - Sign up / log in (JWT, passwords hashed with bcrypt). Students give their student ID (letters, numbers and `/`) when they sign up
+- **Forgot password**: a 6-digit code is emailed (valid 10 minutes, 5 tries), then the person chooses a new password and is logged in; other devices are logged out
 - Account settings for every role: profile picture, name, email, student ID and password (changing the password logs out other devices)
 - Notifications: a bell in the top bar with an unread count, pop-up alerts for new ones, and settings to turn each kind off. Sent for new club events, event time / venue changes, postponed and cancelled events (with the reason), more time to register, registration confirmations, reminders a day before, full events (club admins), being made or removed as a club admin, join requests (club admins), a join request being approved or declined, being removed from a club, a club being closed, role changes and account changes. Each one goes only to the people it is about
 - Three roles: **Student**, **Club admin**, **Super admin** (role-based access control)
@@ -19,9 +20,14 @@ A full-stack platform where university students discover campus events, join clu
   - **Student**: browse, join clubs, register for events, My space
   - **Club admin** (a student a super admin chose; a club can have several): runs only their own clubs under *My clubs*: events (create, edit, postpone with a new date, cancel with a reason), registration questions and deadlines, attendee lists, the Spotlight, club details and logo, gallery, the club's members (approve or decline join requests, remove a member)
   - **Super admin**: does not join clubs or register for events. Creates and closes clubs, chooses each club's admins, edits club details, sees every club's members, events and registrations (and can remove an event), and manages every user
-- Clubs have a cover image and an optional square logo
+- Clubs have a cover image and an optional square logo, and a kind: **Workshops & Events** clubs run events, **Photo & media** clubs post photo albums instead
+- **Photo albums**: Photo & media clubs post albums (optionally linked to any club's event) with captions; albums show as photo collages and have their own share pages
+- **Ticketed events** (PayHere): a club can sell tickets instead of free registration, with several ticket types (for example Single, Couple package, VIP). Each type says how many people one ticket lets in, so a couple package takes 2 places at the venue, and can have its own limit. The event's maximum is the venue capacity in people. Buyers get QR tickets (also in *My tickets*); tickets are held for 30 minutes while someone pays
+- **QR check-in**: club admins and the members they choose as scanners scan tickets at the door with the phone camera (or type the code); a ticket gets in once. A *Ticket sales* page shows sales by type, money taken, places left and who has come in
+- **Happening now**: club admins can mark a started event as live; it shows at the top of the home page and the Events page
+- Home page: a **Last chance** strip for events whose sign-up closes within 3 days or that have few places left, a strip of student clubs, and a **campus wall** mixing upcoming events and new photo albums (filter: Everything / Events / Photo albums & media)
 - Promotion and competition between clubs: a **Spotlight** on the home page (each club features one event), **Share** / WhatsApp buttons on club and event pages, and **Club rankings** with monthly and all-time points (10 per event, 2 per registration, 1 per gallery photo, 1 per member) and awards such as "Most events"
-- Integration tests (32) that run the real API against a real MongoDB, run in CI
+- Integration tests (40) that run the real API against a real MongoDB, run in CI
 
 ## Project structure
 
@@ -117,6 +123,8 @@ Every `git push` to `main` redeploys automatically.
 - **"Cannot connect to the database"**: Atlas Network Access does not allow 0.0.0.0/0, the username/password in `MONGODB_URI` is wrong, or the database user has no permissions.
 - **Login or other API calls fail with 500**: `JWT_SECRET` is missing in the Vercel environment variables (add it, then redeploy).
 - **Changed an environment variable but nothing changed**: environment variables apply to new deployments, so redeploy.
+- **"Password reset by email is not set up yet"**: the server cannot see both `SMTP_USER` and `SMTP_PASS`. Check the names are spelt exactly like that, that **Production** is ticked for both, and that you redeployed after adding them.
+- **"We could not send the email just now"**: the variables are there but Gmail refused them. Enter the app password as its 16 letters without spaces, use the full Gmail address as `SMTP_USER`, and make sure 2-Step Verification is still on. The Vercel logs show the exact reason after `Reset email failed`.
 - Check **Vercel → your project → Logs** for the real error message.
 
 ---
@@ -154,6 +162,11 @@ Every `git push` to `main` redeploys automatically.
 | POST / DELETE | `/api/clubs/:id/join` | student or club admin | Ask to join (202, waits for approval) / take back the request or leave (a club's admins cannot leave it) |
 | GET | `/api/clubs/:id/requests` | club admin (own club), super admin | Students waiting to join |
 | POST | `/api/clubs/:id/requests/:userId/approve` or `/decline` | club admin (own club) | Approve or decline a join request |
+| GET | `/api/albums?clubId=&eventId=&limit=` | public | List photo albums |
+| GET | `/api/albums/:id` | public | View an album with its photos |
+| POST | `/api/albums` | club admin (own Photo & media club) | Create an album (title, description, optional event, photos with captions); members are told |
+| PUT / DELETE | `/api/albums/:id` | club admin (own club), super admin | Edit / delete an album |
+| POST / DELETE | `/api/albums/:id/photos[/:photoId]` | club admin (own club), super admin | Add photos (200 max) / remove one |
 | GET | `/api/events?clubId=&q=` | public | List / search events |
 | GET | `/api/events/:id` | public | View an event |
 | POST | `/api/events` | club admin | Create an event (image, date and time, venue, maximum registrations, closing time, questions) |
@@ -163,7 +176,18 @@ Every `git push` to `main` redeploys automatically.
 | DELETE | `/api/events/:id` | club admin (own club), super admin | Delete an event (registered students are told) |
 | PUT | `/api/events/:id/registration` | club admin (own club) | Close registration now, or extend it |
 | PUT | `/api/events/:id/feature` | club admin (own club) | Put the event in the home page Spotlight (one per club) |
+| PUT | `/api/events/:id/live` | club admin (own club), super admin | Show a started event as happening now, or stop |
 | POST / DELETE | `/api/events/:id/register` | student or club admin | Register (with answers) / cancel |
+| POST | `/api/tickets/checkout` | logged in (not super admin) | Hold tickets (`eventId`, `items: [{ typeId, quantity }]`, `phone`) and get the PayHere checkout form |
+| POST | `/api/tickets/payhere/notify` | PayHere | Payment result, checked against the merchant secret signature |
+| GET | `/api/tickets/orders/:id` | the buyer | An order and, once paid, its tickets |
+| POST | `/api/tickets/orders/:id/cancel` | the buyer | Give back an unpaid order's tickets |
+| POST | `/api/tickets/orders/:id/demo-pay` | the buyer | Test payment, only when no payment gateway is set up (not in production) |
+| GET | `/api/tickets/mine` | logged in | My tickets with their codes |
+| POST | `/api/tickets/check` | scanner, club admin (own club), super admin | Check a ticket at the door; a valid one is marked used |
+| GET | `/api/tickets/scanning` | logged in | Events I can scan tickets for |
+| GET | `/api/tickets/events/:id/summary` | club admin (own club), super admin | Ticket sales: by type, money taken, places left, check-ins, ticket list |
+| PUT | `/api/tickets/events/:id/scanners` | club admin (own club), super admin | Choose the club members who scan tickets |
 | POST | `/api/images` | club admin | Upload a JPG, PNG or WebP image (raw bytes, 3 MB max) |
 | GET | `/api/images/:id` | public | Get an image |
 | GET | `/api/admin/users` | super admin | List users, with the clubs each one runs |
@@ -175,12 +199,17 @@ Send the token as `Authorization: Bearer <token>`.
 
 - `users`: name, email (unique), studentId, password hash, role, avatar → image, tokenVersion, notificationSettings
 - `clubs`: name, nameLower (unique), description, admins → [user], members → [user]
-- `clubs` also hold: contactEmail, coverImage → image, logo → image, joinRequests → [{ user, createdAt }], gallery → [{ image, caption, event }]
-- `events`: title, description, eventDate, venue, capacity, seatsLeft, registrationDeadline, featured, cancelled, cancelReason, postponedFrom, postponeReason, image → image, fields (the extra registration questions), club → club
+- `clubs` also hold: kind (`events` or `photos`), contactEmail, coverImage → image, logo → image, joinRequests → [{ user, createdAt }], gallery → [{ image, caption, event }]
+- `events`: title, description, eventDate, endDate, venue, capacity, seatsLeft, registrationDeadline, featured, cancelled, cancelReason, postponedFrom, postponeReason, liveApprovedAt, image → image, photos → [image], fields (the extra registration questions), club → club
+- `events` that sell tickets also hold: ticketed, ticketTypes → [{ title, price, admits, limit, taken, left }], scanners → [user]. capacity is then the venue's maximum people, and a ticket takes as many places as it admits
+- `albums`: club → club, title, description, event → event, photos → [{ image, caption }], cover → image, createdBy → user
+- `orders`: user, event, items → [{ type, title, price, quantity, admits }], quantity, people, amount, status (pending, paid, failed, cancelled, expired), expiresAt, phone, method, paymentId
+- `tickets`: code (unique), order, event, user, typeTitle, price, admits, status (valid, used), usedAt, usedBy
+- `passwordresets`: user, codeHash, attempts, sentAt, tokenHash, expiresAt (removed automatically when it expires)
 - `registrations`: event → event, user → user, studentId, answers, createdAt (unique on event + user)
 - `notifications`: user → user, type, title, body, link, read (removed after 90 days)
 - `images`: the picture bytes and type. Pictures are stored in MongoDB, so no extra storage service is needed (the browser shrinks them before upload)
 
 ## Ideas for next steps
 
-Email notifications, QR-code check-in, announcements per club, Docker image, rate limiting on login.
+Email notifications for more than password resets, refunds through PayHere, announcements per club, Docker image, rate limiting on login.
