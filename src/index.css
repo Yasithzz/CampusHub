@@ -1705,15 +1705,61 @@ h1, h2, h3 { letter-spacing: -0.025em; }
 .event-row.is-live { border-color: rgb(240 51 107 / 0.45); box-shadow: 0 0 0 3px rgb(240 51 107 / 0.1); }
 .badge-live { background: var(--live); color: #fff; }
 
-.live-group {
-  margin: 0.5rem 0 1.5rem; padding: 1.25rem; border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, #fff0f4, #fff7f0); border: 1px solid rgb(240 51 107 / 0.25);
-}
+.live-group { margin: 0.25rem 0 1.75rem; }
 .live-title {
-  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0 0 1rem;
-  font-size: 1.3rem; color: var(--live);
+  display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; margin: 0 0 0.75rem;
+  font-size: 1.15rem; color: var(--live);
 }
+.live-title .live-dot { align-self: center; }
 .live-title small { font-family: var(--font-body); font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.live-list { display: grid; gap: 0.75rem; }
+.live-row {
+  display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; align-items: center; gap: 1.25rem;
+  padding: 0.75rem 1.25rem 0.75rem 0.75rem; border-radius: var(--radius-lg); background: var(--surface);
+  border: 1px solid rgb(240 51 107 / 0.35); box-shadow: 0 0 0 3px rgb(240 51 107 / 0.08), var(--shadow-sm);
+  background-image: linear-gradient(90deg, rgb(240 51 107 / 0.06), transparent 40%);
+  transition: box-shadow 0.3s var(--ease), transform 0.3s var(--ease);
+}
+.live-row:hover { transform: translateY(-2px); box-shadow: 0 0 0 3px rgb(240 51 107 / 0.15), var(--shadow); }
+.live-row-media { position: relative; display: block; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: var(--grad); }
+.live-row-media img, .live-row-media .ecard-fallback { width: 100%; height: 100%; object-fit: cover; display: block; font-size: 2rem; }
+.live-row-media .tag-live { position: absolute; top: 8px; left: 8px; }
+.live-row-main { display: grid; gap: 0.25rem; min-width: 0; }
+.live-row-title { font-size: 1.2rem; line-height: 1.25; margin: 0; }
+.live-row-title a { color: inherit; text-decoration: none; }
+.live-row-title a:hover { color: var(--live); }
+.live-row-meta { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; margin: 0.1rem 0 0; color: var(--muted); font-size: 0.92rem; }
+.live-row-meta span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.live-row-going { color: #3f6212; font-weight: 700; }
+.live-row-progress { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.45rem; max-width: 460px; }
+.live-row-bar { flex: 1; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.live-row-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f0336b, #ff8a5c); }
+.live-row-progress small { color: var(--live); font-weight: 700; white-space: nowrap; }
+.live-row-actions { display: flex; gap: 0.5rem; }
+@media (max-width: 760px) {
+  .live-row { grid-template-columns: 110px minmax(0, 1fr); gap: 0.85rem; padding: 0.65rem; }
+  .live-row-actions { grid-column: 1 / -1; }
+  .live-row-actions .btn { flex: 1; }
+  .live-row-title { font-size: 1.02rem; }
+}
+
+.live-note { --dot: var(--live); }
+.tag-live .live-dot, .kicker-live .live-dot, .live-title .live-dot, .live-note .live-dot {
+  background: var(--dot); width: 8px; height: 8px;
+}
+.tag-live .live-dot::after, .kicker-live .live-dot::after, .live-title .live-dot::after, .live-note .live-dot::after {
+  border-color: var(--dot); inset: -4px;
+}
+.tag-live { background: var(--live); color: #fff; gap: 0.4rem; }
+.tag-live .live-dot { background: #fff; }
+.tag-live .live-dot::after { border-color: #fff; }
+.kicker-live { color: var(--live); gap: 0.5rem; }
+
+.ecard.is-live { border-color: rgb(240 51 107 / 0.45); box-shadow: 0 0 0 3px rgb(240 51 107 / 0.12), var(--shadow); }
+.ecard.is-live .meter span { background: linear-gradient(90deg, #f0336b, #ff8a5c); }
+.ecard.is-live .ecard-seats small { color: var(--live); font-weight: 700; }
+.event-row.is-live { border-color: rgb(240 51 107 / 0.45); box-shadow: 0 0 0 3px rgb(240 51 107 / 0.1); }
+.badge-live { background: var(--live); color: #fff; }
 
 .live-note {
   display: flex; gap: 0.7rem; align-items: flex-start; background: var(--live-tint); color: #8c1238;

@@ -7,6 +7,7 @@ import { useNow } from "../useNow";
 import { isLive, isPast } from "../utils";
 import Avatar from "../components/Avatar";
 import EventCard from "../components/EventCard";
+import LiveRow from "../components/LiveRow";
 import Icon from "../components/Icon";
 import Notice from "../components/Notice";
 import Reveal from "../components/Reveal";
@@ -248,9 +249,17 @@ export default function Events() {
         <section className="live-group" aria-labelledby="live-now">
           <h2 id="live-now" className="live-title">
             <span className="live-dot" aria-hidden="true" /> Happening now
-            <small>On right now, until each one ends</small>
+            <small>{live.length === 1 ? "1 event on right now" : `${live.length} events on right now`}</small>
           </h2>
-          <div className="ecard-grid">{live.map(renderCard)}</div>
+          <div className="live-list">
+            {live.map((event) => (
+              <LiveRow key={event.id} event={event} now={now} registered={myIds.has(event.id)}>
+                <Link to={`/events/${event.id}`} className="btn btn-live btn-small">
+                  See event <Icon name="arrow" size={15} />
+                </Link>
+              </LiveRow>
+            ))}
+          </div>
         </section>
       )}
 
