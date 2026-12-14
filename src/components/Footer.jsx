@@ -6,20 +6,30 @@ export default function Footer() {
   const { user } = useAuth();
   return (
     <footer className="footer">
+      <div className="footer-glow" aria-hidden="true" />
       <div className="footer-inner">
         <div className="footer-brand">
-          <Link to="/" className="wordmark">
+          <Link to="/" className="wordmark wordmark-light">
             <Logo />
-            CampusHub
+            <span>
+              Campus<span className="wordmark-hub">Hub</span>
+            </span>
           </Link>
-          <p>Campus events and student clubs, all in one place.</p>
+          <p>Every club and every event on campus, in one place. Made for students, run by students.</p>
         </div>
-        <nav aria-label="Footer" className="footer-links">
+        <nav aria-label="Explore" className="footer-col">
+          <h2>Explore</h2>
           <Link to="/events">Events</Link>
           <Link to="/clubs">Clubs</Link>
-          <Link to="/clubs/rankings">Rankings</Link>
+          <Link to="/clubs/rankings">Club rankings</Link>
+        </nav>
+        <nav aria-label="Account" className="footer-col">
+          <h2>Account</h2>
           {user ? (
-            <Link to="/settings">Settings</Link>
+            <>
+              {user.role !== "SUPER_ADMIN" && <Link to="/me">My space</Link>}
+              <Link to="/settings">Settings</Link>
+            </>
           ) : (
             <>
               <Link to="/register">Create an account</Link>
@@ -28,7 +38,10 @@ export default function Footer() {
           )}
         </nav>
       </div>
-      <p className="footer-copy">© {new Date().getFullYear()} CampusHub</p>
+      <div className="footer-copy">
+        <span>© {new Date().getFullYear()} CampusHub</span>
+        <span>Built for campus life ✦</span>
+      </div>
     </footer>
   );
 }

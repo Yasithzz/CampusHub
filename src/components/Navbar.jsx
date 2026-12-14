@@ -1,8 +1,10 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import Avatar from "./Avatar";
 import { useAuth } from "../auth-context";
 import Logo from "./Logo";
 import NotificationBell from "./NotificationBell";
+import Icon from "./Icon";
 
 const linkClass = ({ isActive }) => (isActive ? "nav-link active" : "nav-link");
 
@@ -10,6 +12,24 @@ export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const isSuper = user?.role === "SUPER_ADMIN";
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  // The menu closes when the page changes.
+  const [lastPath, setLastPath] = useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
+    setMenuOpen(false);
+  }
+
+  // A stronger bar once the page scrolls.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -17,14 +37,27 @@ export default function Navbar() {
   };
 
   return (
-    <header className="topbar">
+    <header className={`topbar${scrolled ? " scrolled" : ""}${menuOpen ? " menu-open" : ""}`}>
       <div className="topbar-inner">
         <Link to="/" className="wordmark">
           <Logo />
-          CampusHub
+          <span>
+            Campus<span className="wordmark-hub">Hub</span>
+          </span>
         </Link>
 
-        <nav aria-label="Main navigation" className="nav">
+        <button
+          type="button"
+          className="menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="main-nav"
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          <Icon name={menuOpen ? "close" : "menu"} size={22} />
+        </button>
+
+        <nav aria-label="Main navigation" className="nav" id="main-nav">
           <NavLink to="/" end className={linkClass}>
             Home
           </NavLink>

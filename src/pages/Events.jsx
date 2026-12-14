@@ -4,19 +4,35 @@ import { api } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
 import { isPast } from "../utils";
-import EventRow from "../components/EventRow";
+import Avatar from "../components/Avatar";
+import EventCard from "../components/EventCard";
+import Icon from "../components/Icon";
 import Notice from "../components/Notice";
+import Reveal from "../components/Reveal";
+
+const monthKey = (iso) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth()).padStart(2, "0")}`;
+};
+const monthLabel = (iso) => new Date(iso).toLocaleDateString([], { month: "long", year: "numeric" });
 
 export default function Events() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const clubId = params.get("club") || "";
-
-  const [input, setInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [showPast, setShowPast] = useState(false);
+  const when = params.get("when") === "past" ? "past" : "upcoming";
+  const mineOnly = params.get("mine") === "1";
+  const search = params.get("q") || "";
+  const [input, setInput] = useState(search);
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const setParam = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
 
   const loader = useCallback(async () => {
     const qs = new URLSearchParams();
@@ -25,7 +41,7 @@ export default function Events() {
     const [events, clubs, mine] = await Promise.all([
       api.get(`/events?${qs.toString()}`),
       api.get("/clubs"),
-      user ? api.get("/me/events") : Promise.resolve([]),
+      user && user.role !== "SUPER_ADMIN" ? api.get("/me/events") : Promise.resolve([]),
     ]);
     return { events, clubs, myIds: new Set(mine.map((e) => e.id)) };
   }, [clubId, search, user]);
@@ -48,114 +64,186 @@ export default function Events() {
     }
   };
 
-  const visible = (events || []).filter((e) => showPast || !isPast(e.eventDate));
+  const visible = (events || [])
+    .filter((e) => (when === "past" ? isPast(e.eventDate) : !isPast(e.eventDate)))
+    .filter((e) => !mineOnly || myIds.has(e.id));
+  if (when === "past") visible.reverse();
+
+  // Group by month, in the order the events come.
+  const groups = [];
+  for (const event of visible) {
+    const key = monthKey(event.eventDate);
+    if (groups.at(-1)?.key !== key) groups.push({ key, label: monthLabel(event.eventDate), events: [] });
+    groups.at(-1).events.push(event);
+  }
+  const canSeeMine = user && user.role !== "SUPER_ADMIN";
 
   return (
     <>
-      <header className="page-head">
-        <h1>Events</h1>
-        <p className="lead">Talks, workshops and get-togethers run by student clubs.</p>
-      </header>
-
-      <form
-        className="filters"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setSearch(input.trim());
-        }}
-      >
-        <label className="field grow">
-          <span>Search</span>
-          <input
-            type="search"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Title or venue"
-          />
-        </label>
-        <label className="field">
-          <span>Club</span>
-          <select
-            value={clubId}
-            onChange={(e) => {
-              const next = new URLSearchParams(params);
-              if (e.target.value) next.set("club", e.target.value);
-              else next.delete("club");
-              setParams(next);
+      <header className="page-banner">
+        <div className="aurora aurora-soft" aria-hidden="true">
+          <span />
+          <span />
+        </div>
+        <div className="page-banner-inner">
+          <span className="kicker kicker-light">
+            <Icon name="calendar" size={14} /> Events
+          </span>
+          <h1>What's happening on campus</h1>
+          <p className="lead">Talks, workshops, hackathons and get-togethers run by student clubs.</p>
+          <form
+            className="search-bar"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setParam("q", input.trim());
             }}
           >
-            <option value="">All clubs</option>
-            {clubs.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="btn btn-primary">
-          Search
-        </button>
-      </form>
+            <Icon name="search" size={20} />
+            <label className="sr-only" htmlFor="event-search">
+              Search events
+            </label>
+            <input
+              id="event-search"
+              type="search"
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value);
+                if (!e.target.value) setParam("q", "");
+              }}
+              placeholder="Search by title or venue"
+            />
+            <button type="submit" className="btn btn-primary">
+              Search
+            </button>
+          </form>
+        </div>
+      </header>
 
-      <div className="list-bar">
-        <label className="check">
-          <input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} />
-          Show past events
-        </label>
-        {events && visible.length > 0 && (
-          <p className="result-count" role="status">
-            {visible.length} {visible.length === 1 ? "event" : "events"}
-          </p>
+      <div className="filter-bar">
+        <div className="segmented" role="group" aria-label="Which events">
+          <button type="button" aria-pressed={when === "upcoming"} onClick={() => setParam("when", "")}>
+            Upcoming
+          </button>
+          <button type="button" aria-pressed={when === "past"} onClick={() => setParam("when", "past")}>
+            Past
+          </button>
+        </div>
+        {canSeeMine && (
+          <button
+            type="button"
+            className={mineOnly ? "chip active" : "chip"}
+            aria-pressed={mineOnly}
+            onClick={() => setParam("mine", mineOnly ? "" : "1")}
+          >
+            <Icon name="ticket" size={15} /> My events
+          </button>
         )}
+        <div className="club-chip-row" role="group" aria-label="Filter by club">
+          <button
+            type="button"
+            className={clubId ? "chip" : "chip active"}
+            aria-pressed={!clubId}
+            onClick={() => setParam("club", "")}
+          >
+            All clubs
+          </button>
+          {clubs.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className={clubId === c.id ? "chip active" : "chip"}
+              aria-pressed={clubId === c.id}
+              onClick={() => setParam("club", clubId === c.id ? "" : c.id)}
+            >
+              <Avatar name={c.name} imageId={c.logoImageId} className="chip-logo" />
+              {c.name}
+            </button>
+          ))}
+        </div>
       </div>
 
       <Notice>{error}</Notice>
       <Notice type="success">{notice}</Notice>
 
-      {events === null && !error && <p className="empty">Loading events…</p>}
-      {events && visible.length === 0 && (
-        <p className="empty">
-          {search || clubId
-            ? "No events match. Try a different search or club."
-            : "No upcoming events yet. Check back soon."}
+      {events && (
+        <p className="result-count" role="status">
+          {visible.length} {visible.length === 1 ? "event" : "events"}
+          {search && ` for “${search}”`}
         </p>
       )}
 
-      <div className="agenda">
-        {visible.map((event) => {
-          const registered = myIds.has(event.id);
-          const past = isPast(event.eventDate);
-          const full = event.registeredCount >= event.capacity;
-          const canRegister = user && !registered && !past && !full && event.registrationOpen;
-          return (
-            <EventRow key={event.id} event={event}>
-              {registered && <span className="badge badge-open">You're registered</span>}
-              {canRegister ? (
-                <Link to={`/events/${event.id}`} className="btn btn-primary btn-small">
-                  Register
-                </Link>
-              ) : (
-                !registered && (
-                  <Link to={`/events/${event.id}`} className="btn btn-ghost btn-small">
-                    View details
-                  </Link>
-                )
-              )}
-              {user && registered && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-small"
-                  onClick={() =>
-                    act(() => api.del(`/events/${event.id}/register`), "Registration cancelled.")
-                  }
-                >
-                  Cancel registration
-                </button>
-              )}
-            </EventRow>
-          );
-        })}
-      </div>
+      {events === null && !error && (
+        <div className="ecard-grid" aria-label="Loading events">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="skeleton-card" />
+          ))}
+        </div>
+      )}
+      {events && visible.length === 0 && (
+        <div className="empty empty-big">
+          <Icon name="calendar" size={34} />
+          <p>
+            {search || clubId || mineOnly
+              ? "No events match. Try another search or club."
+              : when === "past"
+                ? "No past events yet."
+                : "No upcoming events yet. Check back soon."}
+          </p>
+          {(search || clubId || mineOnly) && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              onClick={() => {
+                setInput("");
+                setParams(when === "past" ? { when: "past" } : {}, { replace: true });
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
+
+      {groups.map((group) => (
+        <section key={group.key} className="month-group" aria-label={group.label}>
+          <h2 className="month-title">{group.label}</h2>
+          <div className="ecard-grid">
+            {group.events.map((event, i) => {
+              const registered = myIds.has(event.id);
+              const past = isPast(event.eventDate);
+              const canRegister = user && canSeeMine && !registered && !past && event.registrationOpen;
+              return (
+                <Reveal key={event.id} delay={(i % 3) * 70}>
+                  <EventCard event={event} registered={registered}>
+                    {canRegister ? (
+                      <Link to={`/events/${event.id}`} className="btn btn-primary btn-small">
+                        Register
+                      </Link>
+                    ) : (
+                      <Link to={`/events/${event.id}`} className="btn btn-ghost btn-small">
+                        Details
+                      </Link>
+                    )}
+                    {registered && !past && !event.cancelled && (
+                      <button
+                        type="button"
+                        className="btn btn-quiet btn-small"
+                        onClick={() =>
+                          window.confirm(`Cancel your registration for "${event.title}"?`) &&
+                          act(() => api.del(`/events/${event.id}/register`), "Registration cancelled.")
+                        }
+                      >
+                        Cancel
+                      </button>
+                    )}
+                  </EventCard>
+                </Reveal>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </>
   );
 }

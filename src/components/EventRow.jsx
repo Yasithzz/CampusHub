@@ -1,23 +1,13 @@
 import { Link } from "react-router-dom";
 import { imageUrl } from "../api";
-import { formatShort, isPast } from "../utils";
+import { eventStatus, formatShort, isPast } from "../utils";
 
 export default function EventRow({ event, children }) {
   const date = new Date(event.eventDate);
   const past = isPast(event.eventDate);
   const left = Math.max(event.capacity - event.registeredCount, 0);
   const percent = Math.min(100, Math.round((event.registeredCount / event.capacity) * 100));
-  const status = event.cancelled
-    ? { label: "Cancelled", tone: "cancelled" }
-    : past
-      ? { label: "Finished", tone: "muted" }
-      : left === 0
-        ? { label: "Full", tone: "full" }
-        : !event.registrationOpen
-          ? { label: "Registration closed", tone: "closed" }
-          : percent >= 85
-            ? { label: "Few seats left", tone: "hot" }
-            : null;
+  const status = eventStatus(event);
   const link = `/events/${event.id}`;
 
   return (

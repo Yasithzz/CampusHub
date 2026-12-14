@@ -3,15 +3,83 @@ import { Link } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
 import { formatShort, isPast } from "../utils";
-import EventRow from "../components/EventRow";
+import Avatar from "../components/Avatar";
 import ClubCard from "../components/ClubCard";
+import CountUp from "../components/CountUp";
+import EventCard from "../components/EventCard";
+import Icon from "../components/Icon";
 import Notice from "../components/Notice";
+import Reveal from "../components/Reveal";
 
-const steps = [
-  { title: "Create a free account", text: "Sign up with your name and email. It takes less than a minute." },
-  { title: "Find what interests you", text: "Search events by title or venue, or browse everything a club runs." },
-  { title: "Save your seat", text: "Register in one click and keep track of all your events in My space." },
+// The word in the headline changes every few seconds.
+const WORDS = ["next event", "people", "club", "passion"];
+
+const FEATURES = [
+  {
+    icon: "calendar",
+    title: "Every event, one feed",
+    text: "Talks, workshops, hackathons and meetups from every club, searchable by title, venue or club.",
+    big: true,
+  },
+  { icon: "ticket", title: "Register in a tap", text: "Your name and student ID are filled in for you." },
+  { icon: "users", title: "Join your clubs", text: "Ask to join, and hear first when your clubs post something new." },
+  { icon: "bell", title: "Never miss out", text: "Reminders the day before, and alerts if plans change." },
+  { icon: "trophy", title: "Clubs compete", text: "Monthly rankings reward the most active clubs.", link: "/clubs/rankings" },
 ];
+
+function WordCycle() {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % WORDS.length), 2600);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span className="word-cycle">
+      <span key={WORDS[index]} className="word-cycle-word">
+        {WORDS[index]}.
+      </span>
+      <span className="sr-only">{WORDS.join(", ")}</span>
+    </span>
+  );
+}
+
+/** Up to three real upcoming events, drawn as floating cards next to the headline. */
+function HeroCards({ events }) {
+  if (events.length === 0) {
+    return (
+      <div className="hero-visual hero-visual-empty" aria-hidden="true">
+        {["Workshops", "Hackathons", "Meetups"].map((label, i) => (
+          <span key={label} className={`float-chip float-${i + 1}`}>
+            <Icon name={["spark", "calendar", "users"][i]} size={16} /> {label}
+          </span>
+        ))}
+        <span className="hero-orb" />
+      </div>
+    );
+  }
+  return (
+    <div className="hero-visual">
+      {events.map((event, i) => (
+        <Link key={event.id} to={`/events/${event.id}`} className={`float-card float-${i + 1}`}>
+          <span className="float-card-media">
+            {event.imageId ? <img src={imageUrl(event.imageId)} alt="" /> : <span className="ecard-fallback" />}
+          </span>
+          <span className="float-card-body">
+            <span className="float-card-club">{event.clubName}</span>
+            <span className="float-card-title">{event.title}</span>
+            <span className="float-card-meta">
+              <Icon name="calendar" size={14} /> {formatShort(event.eventDate)}
+            </span>
+          </span>
+        </Link>
+      ))}
+      <span className="float-chip float-badge" aria-hidden="true">
+        <Icon name="check" size={15} /> Registered!
+      </span>
+    </div>
+  );
+}
 
 export default function Home() {
   const { user } = useAuth();
@@ -26,177 +94,284 @@ export default function Home() {
       api.get("/clubs/rankings?period=month").catch(() => null),
     ])
       .then(([events, clubs, spotlight, rankings]) => {
-        const upcoming = events.filter((e) => !isPast(e.eventDate));
-        const seats = upcoming.reduce((sum, e) => sum + Math.max(e.capacity - e.registeredCount, 0), 0);
+        const upcoming = events.filter((e) => !isPast(e.eventDate) && !e.cancelled);
+        const seats = upcoming.reduce((sum, e) => sum + (e.registrationOpen ? Math.max(e.capacity - e.registeredCount, 0) : 0), 0);
+        const members = clubs.reduce((sum, c) => sum + c.memberCount, 0);
         const byId = new Map(clubs.map((c) => [c.id, c]));
         const topClubs = (rankings?.list ?? [])
           .slice(0, 3)
           .filter((r) => byId.has(r.club.id))
           .map((r) => ({ ...byId.get(r.club.id), rank: r.rank, points: r.points }));
-        setData({ upcoming, clubs, topClubs, seats, spotlight });
+        setData({ upcoming, clubs, topClubs, seats, members, spotlight });
       })
       .catch((e) => setError(e.message));
   }, []);
 
-  const hasContent = data && (data.upcoming.length > 0 || data.clubs.length > 0);
+  const firstName = user?.name.split(/\s+/)[0];
 
   return (
     <>
-      <section className="hero">
-        <p className="eyebrow">Campus events &amp; student clubs</p>
-        <h1>Everything happening on campus, in one place</h1>
-        <p className="lead">
-          Discover events run by student clubs, save your seat in seconds, and keep track of
-          everything you've signed up for.
-        </p>
-        <div className="hero-actions">
-          <Link to="/events" className="btn btn-light btn-large">
-            Browse events
-          </Link>
-          {user ? (
-            <Link to="/me" className="btn btn-outline-light btn-large">
-              Go to My space
-            </Link>
-          ) : (
-            <Link to="/register" className="btn btn-outline-light btn-large">
-              Create a free account
-            </Link>
-          )}
+      <section className="home-hero">
+        <div className="aurora" aria-hidden="true">
+          <span />
+          <span />
+          <span />
         </div>
-        {hasContent && (
-          <dl className="hero-stats">
-            <div>
-              <dt>Upcoming events</dt>
-              <dd>{data.upcoming.length}</dd>
+        <div className="hero-grid" aria-hidden="true" />
+        <div className="home-hero-inner">
+          <div className="hero-copy">
+            <span className="live-pill">
+              <span className="live-dot" aria-hidden="true" />
+              {data?.upcoming.length
+                ? `${data.upcoming.length} ${data.upcoming.length === 1 ? "event" : "events"} coming up on campus`
+                : "Campus events & student clubs"}
+            </span>
+            <h1>
+              {firstName ? `${firstName}, find your` : "Find your"} <WordCycle />
+            </h1>
+            <p className="hero-lead">
+              CampusHub brings every club and every event on campus into one place. Discover what's on, save your seat
+              in seconds, and never miss a thing.
+            </p>
+            <div className="hero-actions">
+              <Link to="/events" className="btn btn-accent btn-large">
+                Explore events <Icon name="arrow" size={18} />
+              </Link>
+              {user ? (
+                <Link to="/me" className="btn btn-glass btn-large">
+                  Go to My space
+                </Link>
+              ) : (
+                <Link to="/register" className="btn btn-glass btn-large">
+                  Create a free account
+                </Link>
+              )}
             </div>
-            <div>
-              <dt>Student clubs</dt>
-              <dd>{data.clubs.length}</dd>
-            </div>
-            <div>
-              <dt>Seats available</dt>
-              <dd>{data.seats}</dd>
-            </div>
-          </dl>
-        )}
+            {data && (data.upcoming.length > 0 || data.clubs.length > 0) && (
+              <dl className="hero-stats">
+                <div>
+                  <dt>Upcoming events</dt>
+                  <dd>
+                    <CountUp value={data.upcoming.length} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Student clubs</dt>
+                  <dd>
+                    <CountUp value={data.clubs.length} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Seats open now</dt>
+                  <dd>
+                    <CountUp value={data.seats} />
+                  </dd>
+                </div>
+              </dl>
+            )}
+          </div>
+          <HeroCards events={(data?.spotlight.length ? data.spotlight : data?.upcoming ?? []).slice(0, 3)} />
+        </div>
       </section>
 
-      {!user && (
-        <section className="section" aria-labelledby="how-it-works">
-          <h2 id="how-it-works" className="section-title">
-            How it works
-          </h2>
-          <ol className="steps">
-            {steps.map((step, i) => (
-              <li key={step.title} className="step">
-                <span className="step-num" aria-hidden="true">
-                  {i + 1}
-                </span>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
-              </li>
+      {data?.clubs.length > 0 && (
+        <section className="marquee" aria-label="Clubs on CampusHub">
+          <div className="marquee-track">
+            {[0, 1].map((copy) => (
+              <ul key={copy} className="marquee-list" aria-hidden={copy === 1}>
+                {[...data.clubs, ...(data.clubs.length < 6 ? data.clubs : [])].map((club, i) => (
+                  <li key={`${club.id}-${i}`}>
+                    <Link to={`/clubs/${club.id}`} tabIndex={copy === 1 ? -1 : undefined}>
+                      <Avatar name={club.name} imageId={club.logoImageId} className="club-avatar club-avatar-sm" />
+                      {club.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             ))}
-          </ol>
+          </div>
         </section>
       )}
 
+      <Notice>{error}</Notice>
+
       {data?.spotlight.length > 0 && (
-        <section className="section spotlight" aria-labelledby="spotlight">
-          <div className="section-head">
-            <h2 id="spotlight" className="section-title">
-              ★ Spotlight
-            </h2>
-            <span className="muted">Events the clubs are most excited about</span>
-          </div>
-          <div className="spotlight-list">
-            {data.spotlight.map((event) => (
-              <Link key={event.id} to={`/events/${event.id}`} className="spot-card">
-                <span className="spot-media">
+        <section className="section" aria-labelledby="spotlight">
+          <Reveal className="section-head">
+            <div>
+              <span className="kicker">
+                <Icon name="spark" size={14} /> Spotlight
+              </span>
+              <h2 id="spotlight" className="display-title">
+                Don't miss these
+              </h2>
+            </div>
+            <span className="muted">The events clubs are most excited about</span>
+          </Reveal>
+          <div className="spot-rail">
+            {data.spotlight.map((event, i) => (
+              <Reveal key={event.id} delay={i * 80} className="spot-slide">
+                <Link to={`/events/${event.id}`} className="spot-big">
                   {event.imageId ? <img src={imageUrl(event.imageId)} alt="" loading="lazy" /> : <span className="hero-fallback" />}
-                </span>
-                <span className="spot-body">
-                  <span className="spot-club">{event.clubName}</span>
-                  <span className="spot-title">{event.title}</span>
-                  <span className="spot-meta">
-                    {formatShort(event.eventDate)} · {event.venue}
-                  </span>
-                  <span className="spot-seats">
-                    {Math.max(event.capacity - event.registeredCount, 0) === 0
-                      ? "Full"
-                      : event.registrationOpen
+                  <span className="spot-shade" />
+                  <span className="spot-text">
+                    <span className="spot-club">{event.clubName}</span>
+                    <span className="spot-title">{event.title}</span>
+                    <span className="spot-meta">
+                      <Icon name="calendar" size={15} /> {formatShort(event.eventDate)} · {event.venue}
+                    </span>
+                    <span className="spot-cta">
+                      {event.registrationOpen
                         ? `${Math.max(event.capacity - event.registeredCount, 0)} seats left`
-                        : "Registration closed"}
+                        : event.full
+                          ? "Full"
+                          : "Registration closed"}
+                      <Icon name="arrow" size={16} />
+                    </span>
                   </span>
-                </span>
-              </Link>
+                </Link>
+              </Reveal>
             ))}
           </div>
         </section>
       )}
 
       <section className="section" aria-labelledby="coming-up">
-        <div className="section-head">
-          <h2 id="coming-up" className="section-title">
-            Coming up
-          </h2>
+        <Reveal className="section-head">
+          <div>
+            <span className="kicker">
+              <Icon name="calendar" size={14} /> Coming up
+            </span>
+            <h2 id="coming-up" className="display-title">
+              What's on next
+            </h2>
+          </div>
           {data?.upcoming.length > 0 && (
-            <Link to="/events" className="section-link">
-              See all events →
+            <Link to="/events" className="pill-link">
+              See all events <Icon name="arrow" size={16} />
             </Link>
           )}
-        </div>
-        <Notice>{error}</Notice>
-        {data === null && !error && <p className="empty">Loading events…</p>}
-        {data?.upcoming.length === 0 && (
-          <p className="empty">No upcoming events yet. Check back soon, or join a club.</p>
+        </Reveal>
+        {data === null && !error && (
+          <div className="ecard-grid" aria-label="Loading events">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="skeleton-card" />
+            ))}
+          </div>
         )}
-        <div className="agenda">
-          {data?.upcoming.slice(0, 4).map((event) => (
-            <EventRow key={event.id} event={event} />
+        {data?.upcoming.length === 0 && (
+          <p className="empty">No upcoming events yet. Check back soon, or join a club to hear first.</p>
+        )}
+        <div className="ecard-grid">
+          {data?.upcoming.slice(0, 6).map((event, i) => (
+            <Reveal key={event.id} delay={(i % 3) * 90}>
+              <EventCard event={event} />
+            </Reveal>
           ))}
         </div>
       </section>
 
+      {!user && (
+        <section className="section" aria-labelledby="why">
+          <Reveal className="section-head">
+            <div>
+              <span className="kicker">
+                <Icon name="spark" size={14} /> Why CampusHub
+              </span>
+              <h2 id="why" className="display-title">
+                Campus life, made simple
+              </h2>
+            </div>
+          </Reveal>
+          <div className="bento">
+            {FEATURES.map((f, i) => {
+              const body = (
+                <>
+                  <span className="bento-icon">
+                    <Icon name={f.icon} size={22} />
+                  </span>
+                  <h3>{f.title}</h3>
+                  <p>{f.text}</p>
+                  {f.big && (
+                    <span className="bento-art" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                    </span>
+                  )}
+                </>
+              );
+              return (
+                <Reveal key={f.title} delay={i * 70} className={f.big ? "bento-tile bento-big" : "bento-tile"}>
+                  {f.link ? (
+                    <Link to={f.link} className="bento-link">
+                      {body}
+                    </Link>
+                  ) : (
+                    body
+                  )}
+                </Reveal>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {data?.topClubs.length > 0 && (
         <section className="section" aria-labelledby="clubs-preview">
-          <div className="section-head">
-            <h2 id="clubs-preview" className="section-title">
-              Top clubs this month
-            </h2>
-            <Link to="/clubs/rankings" className="section-link">
-              See the rankings →
+          <Reveal className="section-head">
+            <div>
+              <span className="kicker">
+                <Icon name="trophy" size={14} /> Leaderboard
+              </span>
+              <h2 id="clubs-preview" className="display-title">
+                Top clubs this month
+              </h2>
+            </div>
+            <Link to="/clubs/rankings" className="pill-link">
+              See the rankings <Icon name="arrow" size={16} />
             </Link>
-          </div>
+          </Reveal>
           <div className="club-list">
-            {data.topClubs.map((club) => (
-              <ClubCard key={club.id} club={club}>
-                <span className="rank-pill">
-                  {["🥇", "🥈", "🥉"][club.rank - 1] ?? `#${club.rank}`} {club.points} pts
-                </span>
-                <Link to={`/clubs/${club.id}`} className="btn btn-ghost btn-small">
-                  View club
-                </Link>
-              </ClubCard>
+            {data.topClubs.map((club, i) => (
+              <Reveal key={club.id} delay={i * 90}>
+                <ClubCard club={club}>
+                  <span className="rank-pill">
+                    {["🥇", "🥈", "🥉"][club.rank - 1] ?? `#${club.rank}`} {club.points} pts
+                  </span>
+                  <Link to={`/clubs/${club.id}`} className="btn btn-ghost btn-small">
+                    View club
+                  </Link>
+                </ClubCard>
+              </Reveal>
             ))}
           </div>
         </section>
       )}
 
       {!user && (
-        <section className="cta-band">
-          <div>
-            <h2>Ready to join in?</h2>
-            <p>Create your free account to register for events and join clubs.</p>
+        <Reveal as="section" className="cta-glow">
+          <div className="aurora aurora-soft" aria-hidden="true">
+            <span />
+            <span />
           </div>
-          <div className="cta-actions">
-            <Link to="/register" className="btn btn-primary btn-large">
-              Sign up free
-            </Link>
-            <Link to="/login" className="btn btn-ghost btn-large">
-              Log in
-            </Link>
+          <div className="cta-glow-inner">
+            <h2>Ready to make the most of campus?</h2>
+            <p>
+              Join {data?.members ? `${data.members.toLocaleString()} students in ` : ""}
+              {data?.clubs.length || "the"} {data?.clubs.length === 1 ? "club" : "clubs"} already on CampusHub. It's
+              free and takes a minute.
+            </p>
+            <div className="hero-actions">
+              <Link to="/register" className="btn btn-accent btn-large">
+                Sign up free <Icon name="arrow" size={18} />
+              </Link>
+              <Link to="/login" className="btn btn-glass btn-large">
+                Log in
+              </Link>
+            </div>
           </div>
-        </section>
+        </Reveal>
       )}
     </>
   );

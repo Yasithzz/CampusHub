@@ -37,3 +37,30 @@ export const namesList = (people = []) => {
   const names = people.map((p) => p.name);
   return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 };
+
+/** The one label an event most needs right now, e.g. "Full" or "Few seats left" (null when nothing stands out). */
+export function eventStatus(event) {
+  const left = Math.max(event.capacity - event.registeredCount, 0);
+  const percent = (event.registeredCount / event.capacity) * 100;
+  if (event.cancelled) return { label: "Cancelled", tone: "cancelled" };
+  if (isPast(event.eventDate)) return { label: "Finished", tone: "muted" };
+  if (left === 0) return { label: "Full", tone: "full" };
+  if (!event.registrationOpen) return { label: "Registration closed", tone: "closed" };
+  if (percent >= 85) return { label: "Few seats left", tone: "hot" };
+  return null;
+}
+
+/** "Good morning" / "Good afternoon" / "Good evening" for the current hour. */
+export const greeting = (date = new Date()) =>
+  date.getHours() < 12 ? "Good morning" : date.getHours() < 17 ? "Good afternoon" : "Good evening";
+
+/** "in 3 days", "in 5 hours", "in 20 min", or "now". */
+export function timeUntil(iso, now = Date.now()) {
+  const minutes = Math.round((new Date(iso).getTime() - now) / 60000);
+  if (minutes <= 0) return "now";
+  if (minutes < 60) return `in ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `in ${hours} ${hours === 1 ? "hour" : "hours"}`;
+  const days = Math.round(hours / 24);
+  return `in ${days} days`;
+}
