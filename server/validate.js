@@ -114,6 +114,19 @@ export const notificationSettingsSchema = z
   })
   .partial();
 
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+
+export const resetCodeSchema = z.object({
+  email: emailSchema,
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from the email"),
+});
+
+export const resetPasswordSchema = z.object({
+  email: emailSchema,
+  resetToken: z.string().min(20, "Start again: the reset link is not valid").max(200),
+  newPassword: passwordSchema("New password"),
+});
+
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().min(1, "Email is required"),
   password: z.string().min(1, "Password is required"),

@@ -103,6 +103,14 @@ Events can sell tickets. To take (test) payments:
 
 PayHere tells the site about each payment at `/api/tickets/payhere/notify`, so payments only complete on the deployed site, not on `localhost`. Locally, without these settings, the order page shows a **test payment** button instead.
 
+### 6. Password reset emails (Gmail)
+"Forgot password?" on the login page emails a 6-digit code. To send those emails from a Gmail account:
+1. Turn on **2-Step Verification** for the Gmail account (Google Account → Security).
+2. Open https://myaccount.google.com/apppasswords, create an app password (for example "CampusHub"), and copy the 16 characters.
+3. In Vercel **Environment Variables** add `SMTP_USER` (the Gmail address) and `SMTP_PASS` (the app password), then redeploy.
+
+Without these, the live site says password reset is not set up yet. Locally, the code is printed in the server's terminal instead of being emailed. Gmail sends up to about 500 emails a day. Another provider works too: also set `SMTP_HOST` and `SMTP_PORT`.
+
 Every `git push` to `main` redeploys automatically.
 
 ### Troubleshooting
@@ -119,6 +127,9 @@ Every `git push` to `main` redeploys automatically.
 |--------|------|--------|-------------|
 | POST | `/api/auth/register` | public | Create a student account |
 | POST | `/api/auth/login` | public | Log in, returns a JWT |
+| POST | `/api/auth/forgot` | public | Email a 6-digit password reset code |
+| POST | `/api/auth/forgot/verify` | public | Check the code (5 tries), returns a reset token |
+| POST | `/api/auth/forgot/reset` | public | Set a new password with the reset token, returns a JWT |
 | GET | `/api/me` | logged in | Current user, with notification settings |
 | PUT | `/api/me/profile` | logged in | Change name, email (needs the current password) and student ID |
 | PUT / DELETE | `/api/me/avatar` | logged in | Set (raw image bytes) / remove your profile picture |

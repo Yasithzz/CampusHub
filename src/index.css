@@ -2281,3 +2281,29 @@ input, select, textarea { font-size: 0.95rem; padding: 0.58rem 0.75rem; }
 .ticket-pick-facts { color: var(--muted); font-size: 0.75rem; font-weight: 500; }
 .ticket-pick li.sold-out { opacity: 0.6; }
 .scan-admits { display: inline-block; margin: 0.3rem 0 0; padding: 0.3rem 0.7rem; border-radius: 999px; background: #fff; color: #166534; font-weight: 800; font-size: 0.9rem; }
+
+/* ---------- forgot password ---------- */
+.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.forgot-link { font-size: 0.82rem; font-weight: 600; color: var(--brand-dark); text-decoration: none; }
+.forgot-link:hover { text-decoration: underline; }
+.reset-steps { display: flex; gap: 0.4rem; list-style: none; margin: 0 0 1.4rem; padding: 0; counter-reset: none; }
+.reset-steps li {
+  flex: 1; display: flex; align-items: center; gap: 0.45rem; padding-top: 0.6rem; border-top: 3px solid var(--line);
+  font-size: 0.75rem; font-weight: 700; color: var(--muted);
+}
+.reset-steps li span {
+  display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none;
+  background: var(--line); color: var(--muted); font-size: 0.68rem;
+}
+.reset-steps li.current { border-color: var(--brand); color: var(--ink); }
+.reset-steps li.current span { background: var(--brand); color: #fff; }
+.reset-steps li.done { border-color: var(--brand-soft); color: var(--brand-dark); }
+.reset-steps li.done span { background: var(--brand-tint); color: var(--brand-dark); }
+.otp-input {
+  font-family: var(--font-head); font-size: 1.6rem !important; font-weight: 700; letter-spacing: 0.55em;
+  text-align: center; padding-left: 0.55em !important;
+}
+.otp-input::placeholder { color: var(--line-strong); }
+.reset-again { margin: 1rem 0 0; text-align: center; color: var(--muted); font-size: 0.85rem; }
+.reset-again .link-button:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+.reset-again .link-button { margin-left: 0; font-size: inherit; }

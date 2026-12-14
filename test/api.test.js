@@ -13,6 +13,9 @@ if (!testUri || !/test/i.test(new URL(testUri.replace("mongodb+srv://", "https:/
 }
 process.env.MONGODB_URI = testUri;
 process.env.JWT_SECRET ||= "test-secret-test-secret-test-secret";
+// Never send real email from tests: with no SMTP account, mail stays in the outbox.
+process.env.SMTP_USER = "";
+process.env.SMTP_PASS = "";
 
 const { default: app } = await import("../server/app.js");
 const { connectDB, upgradeData } = await import("../server/db.js");
@@ -23,6 +26,8 @@ const { default: Event } = await import("../server/models/Event.js");
 const { default: Registration } = await import("../server/models/Registration.js");
 const { default: Order } = await import("../server/models/Order.js");
 const { default: Ticket } = await import("../server/models/Ticket.js");
+const { default: PasswordReset } = await import("../server/models/PasswordReset.js");
+const { outbox } = await import("../server/mail.js");
 
 let server;
 let base;
@@ -153,6 +158,59 @@ describe("CampusHub API", () => {
 
     assert.equal((await call("GET", "/api/me")).status, 401);
     assert.equal((await call("GET", "/api/me", { token: "garbage" })).status, 401);
+  });
+
+  it("resets a forgotten password with a code sent by email", async () => {
+    const email = "forgetful@example.test";
+    const reg = await call("POST", "/api/auth/register", { body: { name: "Forgetful Student", studentId: "IT29999999", email, password: "OldPass1!" } });
+    assert.equal(reg.status, 201, reg.data?.message);
+    const oldToken = reg.data.token;
+    const codeIn = () => outbox.filter((m) => m.to === email).at(-1)?.text.match(/\b(\d{6})\b/)?.[1];
+
+    // Unknown emails get the same answer, and no email.
+    const before = outbox.length;
+    const nobody = await call("POST", "/api/auth/forgot", { body: { email: "nobody@example.test" } });
+    assert.equal(nobody.status, 200);
+    assert.equal(outbox.length, before);
+
+    assert.equal((await call("POST", "/api/auth/forgot", { body: { email: email.toUpperCase() } })).status, 200);
+    const code = codeIn();
+    assert.match(code, /^\d{6}$/);
+    assert.notEqual((await PasswordReset.findOne({})).codeHash, code, "the code is stored hashed");
+    await call("POST", "/api/auth/forgot", { body: { email } });
+    assert.equal(codeIn(), code, "no second email within a minute");
+
+    const verify = (c) => call("POST", "/api/auth/forgot/verify", { body: { email, code: c } });
+    const wrong = code === "000000" ? "111111" : "000000";
+    assert.equal((await verify("12ab")).status, 400);
+    const miss = await verify(wrong);
+    assert.equal(miss.status, 400);
+    assert.match(miss.data.message, /4 tries left/);
+    const ok = await verify(code);
+    assert.equal(ok.status, 200);
+    assert.ok(ok.data.resetToken);
+    assert.equal((await verify(code)).status, 400, "a code works once");
+
+    const reset = (body) => call("POST", "/api/auth/forgot/reset", { body: { email, ...body } });
+    assert.equal((await reset({ resetToken: "x".repeat(32), newPassword: "NewPass1!" })).status, 400);
+    assert.equal((await reset({ resetToken: ok.data.resetToken, newPassword: "abc" })).status, 400, "password rules apply");
+    const done = await reset({ resetToken: ok.data.resetToken, newPassword: "NewPass1!" });
+    assert.equal(done.status, 200, done.data?.message);
+    assert.ok(done.data.token);
+    assert.equal((await reset({ resetToken: ok.data.resetToken, newPassword: "Other1!!" })).status, 400, "the reset is used up");
+    assert.equal((await call("GET", "/api/me", { token: oldToken })).status, 401, "old logins end");
+    assert.equal((await call("POST", "/api/auth/login", { body: { email, password: "OldPass1!" } })).status, 401);
+    assert.equal((await call("POST", "/api/auth/login", { body: { email, password: "NewPass1!" } })).status, 200);
+
+    // Five wrong codes and the code stops working, even the right one.
+    await PasswordReset.updateMany({}, { $set: { sentAt: new Date(0) } });
+    await call("POST", "/api/auth/forgot", { body: { email } });
+    const second = codeIn();
+    const other = second === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 4; i++) await verify(other);
+    assert.match((await verify(other)).data.message, /Too many wrong codes/);
+    assert.equal((await verify(second)).status, 400);
+    await User.deleteOne({ email });
   });
 
   it("only super admins create clubs, then choose the club's admins", async () => {
