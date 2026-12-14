@@ -44,6 +44,7 @@ export default function TicketCard({ ticket, index, count }) {
               <dt>Ticket</dt>
               <dd>
                 {ticket.typeTitle} · {lkr(ticket.price)}
+                {(ticket.admits ?? 1) > 1 && ` · Admits ${ticket.admits}`}
               </dd>
             </div>
           </dl>

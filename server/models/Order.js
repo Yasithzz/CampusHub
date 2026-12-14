@@ -16,9 +16,12 @@ const orderSchema = new mongoose.Schema(
         title: { type: String, required: true },
         price: { type: Number, required: true },
         quantity: { type: Number, required: true, min: 1 },
+        admits: { type: Number, default: 1 },
       },
     ],
     quantity: { type: Number, required: true, min: 1 },
+    // Places the order takes at the venue: tickets times the people each admits.
+    people: { type: Number },
     amount: { type: Number, required: true, min: 0 },
     currency: { type: String, default: "LKR" },
     status: { type: String, enum: ORDER_STATUSES, default: "pending" },

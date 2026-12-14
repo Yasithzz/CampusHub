@@ -109,7 +109,7 @@ export const eventDto = (event) => ({
   fields: (event.fields ?? []).map(fieldDto),
   photoIds: (event.photos ?? []).map(String),
   ticketed: Boolean(event.ticketed),
-  ticketTypes: (event.ticketTypes ?? []).map((t) => ({ id: String(t._id), title: t.title, price: t.price })),
+  ticketTypes: (event.ticketTypes ?? []).map(ticketTypeDto),
   scannerIds: (event.scanners ?? []).map(idOf),
   clubId: idOf(event.club),
   clubName: event.club?.name ?? "",
@@ -156,6 +156,16 @@ export const albumDto = (album) => ({
 });
 
 /** A ticket with the event it is for, for the person who holds it. */
+/** A ticket type: left is how many of it can still be bought, or null when only the venue limits it. */
+export const ticketTypeDto = (t) => ({
+  id: String(t._id),
+  title: t.title,
+  price: t.price,
+  admits: t.admits ?? 1,
+  limit: t.limit ?? null,
+  left: t.limit ? Math.max(t.limit - (t.taken ?? 0), 0) : null,
+});
+
 export const ticketDto = (ticket) => {
   const event = ticket.event && typeof ticket.event === "object" && ticket.event.title ? ticket.event : null;
   return {
@@ -163,6 +173,7 @@ export const ticketDto = (ticket) => {
     code: ticket.code,
     typeTitle: ticket.typeTitle,
     price: ticket.price,
+    admits: ticket.admits ?? 1,
     status: ticket.status,
     usedAt: ticket.usedAt ? iso(ticket.usedAt) : null,
     orderId: idOf(ticket.order),
@@ -183,11 +194,15 @@ export const ticketDto = (ticket) => {
   };
 };
 
+/** Places an order takes at the venue (orders from before packages counted one per ticket). */
+export const peopleIn = (order) => order.people ?? order.quantity;
+
 export const orderDto = (order, tickets = []) => ({
   id: String(order._id),
   status: order.status,
-  items: order.items.map((i) => ({ typeId: String(i.type), title: i.title, price: i.price, quantity: i.quantity })),
+  items: order.items.map((i) => ({ typeId: String(i.type), title: i.title, price: i.price, quantity: i.quantity, admits: i.admits ?? 1 })),
   quantity: order.quantity,
+  people: peopleIn(order),
   amount: order.amount,
   currency: order.currency,
   method: order.method || "",

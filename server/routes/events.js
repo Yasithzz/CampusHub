@@ -57,8 +57,22 @@ const toFields = (fields) =>
     options: type === "select" ? options : [],
   }));
 
-const toTicketTypes = (types) =>
-  types.map(({ id, title, price }) => ({ ...(id ? { _id: id } : {}), title, price }));
+/** Ticket types as stored, carrying over how many of each are already sold or held. */
+const toTicketTypes = (types, taken = new Map()) =>
+  types.map(({ id, title, price, admits, limit }) => {
+    const n = (id && taken.get(String(id))) || 0;
+    return { ...(id ? { _id: id } : {}), title, price, admits, taken: n, ...(limit ? { limit, left: limit - n } : {}) };
+  });
+
+/** Tickets of each type that are paid for or being paid for, by type id. */
+async function takenByType(eventId) {
+  const rows = await Order.aggregate([
+    { $match: { event: eventId, status: { $in: ["paid", "pending"] } } },
+    { $unwind: "$items" },
+    { $group: { _id: "$items.type", n: { $sum: "$items.quantity" } } },
+  ]);
+  return new Map(rows.map((r) => [String(r._id), r.n]));
+}
 
 /** The extra photos must be uploaded images. */
 async function assertImages(ids) {
@@ -202,7 +216,7 @@ router.put(
       throw new HttpError(
         400,
         event.ticketed
-          ? "Maximum tickets cannot be lower than the tickets already sold"
+          ? `Maximum people cannot be lower than the ${registered} places already taken`
           : "Maximum registrations cannot be lower than the number of people already registered"
       );
     }
@@ -215,6 +229,14 @@ router.put(
       );
     }
 
+    const taken = ticketed ? await takenByType(event._id) : new Map();
+    for (const type of ticketed ? ticketTypes : []) {
+      const n = (type.id && taken.get(String(type.id))) || 0;
+      if (type.limit && type.limit < n) {
+        throw new HttpError(400, `${n} ${type.title} tickets are already sold, so its limit cannot be lower than ${n}`);
+      }
+    }
+
     const oldImage = event.image;
     const changes = {
       ...data,
@@ -222,7 +244,7 @@ router.put(
       registrationDeadline: registrationDeadline ?? data.eventDate,
       photos: photoIds,
       ticketed,
-      ticketTypes: ticketed ? toTicketTypes(ticketTypes) : [],
+      ticketTypes: ticketed ? toTicketTypes(ticketTypes, taken) : [],
       fields: ticketed ? [] : toFields(fields),
       club: targetClub._id,
     };

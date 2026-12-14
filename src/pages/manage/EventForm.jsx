@@ -20,8 +20,16 @@ const fromEvent = (event) => ({
   photoIds: event?.photoIds ?? [],
   ticketed: Boolean(event?.ticketed),
   ticketTypes: event?.ticketTypes?.length
-    ? event.ticketTypes.map((t) => ({ key: newKey(), id: t.id, title: t.title, price: String(t.price) }))
-    : [{ key: newKey(), title: "Single", price: "" }],
+    ? event.ticketTypes.map((t) => ({
+        key: newKey(),
+        id: t.id,
+        title: t.title,
+        price: String(t.price),
+        admits: String(t.admits ?? 1),
+        limit: t.limit ? String(t.limit) : "",
+        sold: t.limit ? t.limit - t.left : 0,
+      }))
+    : [{ key: newKey(), title: "Single", price: "", admits: "1", limit: "" }],
   fields: (event?.fields ?? []).map((f) => ({
     key: newKey(),
     id: f.id,
@@ -35,6 +43,9 @@ const fromEvent = (event) => ({
 const toIso = (local) => (local ? new Date(local).toISOString() : null);
 const MAX_PHOTOS = 8;
 const MAX_TICKET_TYPES = 6;
+const MAX_ADMITS = 20;
+const blankType = () => ({ key: newKey(), title: "", price: "", admits: "1", limit: "" });
+const wholeIn = (value, min, max) => Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
 
 export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuestions }) {
   const [values, setValues] = useState(() => fromEvent(event));
@@ -101,6 +112,20 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
         setError(!bad.title.trim() ? "Give each ticket type a name, e.g. Single or Couple package." : `Enter a price of at least LKR 1 for "${bad.title}".`);
         return;
       }
+      const badAdmits = values.ticketTypes.find((t) => !wholeIn(t.admits, 1, MAX_ADMITS));
+      if (badAdmits) {
+        setError(`"${badAdmits.title}" must let in between 1 and ${MAX_ADMITS} people.`);
+        return;
+      }
+      const badLimit = values.ticketTypes.find((t) => t.limit !== "" && !wholeIn(t.limit, Math.max(1, t.sold ?? 0), 100000));
+      if (badLimit) {
+        setError(
+          badLimit.sold > 0 && Number(badLimit.limit) < badLimit.sold
+            ? `${badLimit.sold} "${badLimit.title}" tickets are already sold, so its limit can't be lower.`
+            : `Enter a whole number of at least 1 as the limit for "${badLimit.title}", or leave it empty.`
+        );
+        return;
+      }
     }
     setBusy(true);
     setError("");
@@ -117,7 +142,13 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
         photoIds: values.photoIds,
         ticketed: values.ticketed,
         ticketTypes: values.ticketed
-          ? values.ticketTypes.map((t) => ({ ...(t.id ? { id: t.id } : {}), title: t.title.trim(), price: Number(t.price) }))
+          ? values.ticketTypes.map((t) => ({
+              ...(t.id ? { id: t.id } : {}),
+              title: t.title.trim(),
+              price: Number(t.price),
+              admits: Number(t.admits),
+              ...(t.limit !== "" ? { limit: Number(t.limit) } : {}),
+            }))
           : [],
         fields: (values.ticketed ? [] : values.fields).map((f) => ({
           ...(f.id ? { id: f.id } : {}),
@@ -271,7 +302,16 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
         <div className="form-full ticket-types">
           <div className="ticket-types-head">
             <span>Ticket types and prices</span>
-            <small className="hint">For example: Single LKR 1,500 · Couple package LKR 2,500</small>
+            <small className="hint">
+              For example: Single LKR 1,500 for 1 person · Couple package LKR 2,500 for 2 people. Leave the limit empty to
+              sell a type until the venue is full.
+            </small>
+          </div>
+          <div className="ticket-type-cols" aria-hidden="true">
+            <span>Name</span>
+            <span>Price</span>
+            <span>People per ticket</span>
+            <span>Limit (optional)</span>
           </div>
           {values.ticketTypes.map((t, i) => (
             <div key={t.key} className="ticket-type-row">
@@ -297,6 +337,31 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
                   onChange={(e) => setType(t.key, { price: e.target.value })}
                 />
               </label>
+              <label className="field">
+                <span className="col-label">People per ticket</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={MAX_ADMITS}
+                  inputMode="numeric"
+                  aria-label={`People let in by one ${t.title || `ticket ${i + 1}`}`}
+                  value={t.admits}
+                  onChange={(e) => setType(t.key, { admits: e.target.value })}
+                />
+              </label>
+              <label className="field">
+                <span className="col-label">Limit (optional)</span>
+                <input
+                  type="number"
+                  min={Math.max(1, t.sold ?? 0)}
+                  max={100000}
+                  inputMode="numeric"
+                  placeholder="No limit"
+                  aria-label={`Most ${t.title || `ticket ${i + 1}`} tickets to sell`}
+                  value={t.limit}
+                  onChange={(e) => setType(t.key, { limit: e.target.value })}
+                />
+              </label>
               <button
                 type="button"
                 className="btn btn-ghost btn-small"
@@ -311,7 +376,7 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
             <button
               type="button"
               className="btn btn-ghost btn-small"
-              onClick={() => setValues((v) => ({ ...v, ticketTypes: [...v.ticketTypes, { key: newKey(), title: "", price: "" }] }))}
+              onClick={() => setValues((v) => ({ ...v, ticketTypes: [...v.ticketTypes, blankType()] }))}
             >
               + Add ticket type
             </button>
@@ -325,11 +390,12 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
           <input required maxLength={150} value={values.venue} onChange={set("venue")} />
         </label>
         <label className="field">
-          <span>{values.ticketed ? "Maximum tickets" : "Maximum registrations"}</span>
+          <span>{values.ticketed ? "Maximum people (venue capacity)" : "Maximum registrations"}</span>
           <input type="number" min={Math.max(1, sold)} max={100000} required value={values.capacity} onChange={set("capacity")} />
           {values.ticketed && (
             <small className="hint">
-              {Math.max(Number(values.capacity) - sold, 0)} available{sold > 0 ? `, ${sold} sold` : ""}. A couple package counts as one ticket.
+              {Math.max(Number(values.capacity) - sold, 0)} places free{sold > 0 ? `, ${sold} taken` : ""}. Every person a ticket lets
+              in takes a place, so a couple package takes 2.
             </small>
           )}
         </label>

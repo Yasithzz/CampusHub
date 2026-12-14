@@ -112,7 +112,7 @@ function nudgeFor(event) {
   const almostGone = left <= Math.max(5, Math.ceil(event.capacity * 0.2));
   if (event.ticketed) {
     return almostGone
-      ? { icon: "ticket", text: `Only ${left} ${left === 1 ? "ticket" : "tickets"} left`, cta: "Get yours" }
+      ? { icon: "ticket", text: `Only ${left} ${left === 1 ? "place" : "places"} left`, cta: "Get yours" }
       : { icon: "ticket", text: `Tickets from ${lkr(fromPrice(event))}`, cta: "Get yours" };
   }
   if (almostGone) return { icon: "spark", text: `Only ${left} ${left === 1 ? "seat" : "seats"} left`, cta: "Grab one" };
@@ -137,7 +137,7 @@ function lastChances(events, now, skipIds) {
 
 function LastChanceCard({ event, closesIn, now }) {
   const left = placesLeft(event);
-  const unit = event.ticketed ? (left === 1 ? "ticket" : "tickets") : left === 1 ? "seat" : "seats";
+  const unit = event.ticketed ? (left === 1 ? "place" : "places") : left === 1 ? "seat" : "seats";
   const taken = Math.min(100, Math.round((event.registeredCount / event.capacity) * 100));
   const closing = closesIn <= CLOSING_SOON_MS;
   const hot = fewLeft(event);
@@ -161,7 +161,7 @@ function LastChanceCard({ event, closesIn, now }) {
         </span>
         <span className="lc-facts">
           <span>
-            <strong>{left}</strong> of {event.capacity} {event.ticketed ? "tickets" : "seats"} left
+            <strong>{left}</strong> of {event.capacity} {event.ticketed ? "places" : "seats"} left
           </span>
           {closing && hot && <span className="lc-closes">Closes {timeUntil(event.registrationDeadline, now)}</span>}
         </span>

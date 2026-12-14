@@ -79,7 +79,7 @@ export default function EventCard({ event, registered = false, children }) {
                       ? "Finished"
                     : left === 0
                       ? event.ticketed ? "Sold out" : "Full"
-                      : `${left} of ${event.capacity} ${event.ticketed ? "tickets" : "seats"} left`}
+                      : `${left} of ${event.capacity} ${event.ticketed ? "places" : "seats"} left`}
             </small>
           </div>
           {children && <div className="ecard-actions">{children}</div>}

@@ -416,7 +416,7 @@ export default function EventDetail() {
                 <div>
                   <dt>{ticketed ? "Available" : "Seats"}</dt>
                   <dd>
-                    {left} of {event.capacity} {ticketed ? "tickets " : ""}left
+                    {left} of {event.capacity} {ticketed ? "places " : ""}left
                   </dd>
                 </div>
                 {!past && !event.cancelled && (

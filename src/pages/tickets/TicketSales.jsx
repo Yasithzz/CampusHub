@@ -60,10 +60,13 @@ export default function TicketSales() {
         <div className="sales-tile">
           <span>Sold</span>
           <strong>{summary.sold}</strong>
-          <small>of {summary.capacity} tickets</small>
+          <small>
+            {summary.people !== summary.sold ? `tickets for ${summary.people} people · ` : "tickets · "}
+            {summary.capacity} places
+          </small>
         </div>
         <div className="sales-tile">
-          <span>Available</span>
+          <span>Places free</span>
           <strong>{summary.available}</strong>
           <small>{summary.held > 0 ? `${summary.held} held while people pay` : "on sale now"}</small>
         </div>
@@ -74,8 +77,8 @@ export default function TicketSales() {
         </div>
         <div className="sales-tile">
           <span>Checked in</span>
-          <strong>{summary.checkedIn}</strong>
-          <small>of {summary.sold} at the door</small>
+          <strong>{summary.peopleIn ?? summary.checkedIn}</strong>
+          <small>of {summary.people ?? summary.sold} people at the door</small>
         </div>
       </div>
 
@@ -87,7 +90,9 @@ export default function TicketSales() {
               <thead>
                 <tr>
                   <th>Ticket</th>
+                  <th className="num">People each</th>
                   <th className="num">Sold</th>
+                  <th className="num">Left</th>
                   <th className="num">Money taken</th>
                   <th className="num">Checked in</th>
                 </tr>
@@ -96,7 +101,12 @@ export default function TicketSales() {
                 {summary.types.map((t) => (
                   <tr key={t.title}>
                     <td>{t.title}</td>
-                    <td className="num">{t.sold}</td>
+                    <td className="num">{t.admits}</td>
+                    <td className="num">
+                      {t.sold}
+                      {t.limit ? <span className="muted"> / {t.limit}</span> : null}
+                    </td>
+                    <td className="num">{t.left ?? "Until full"}</td>
                     <td className="num">{lkr(t.revenue)}</td>
                     <td className="num">{t.checkedIn}</td>
                   </tr>
@@ -158,7 +168,10 @@ export default function TicketSales() {
                     </td>
                     <td>
                       {t.typeTitle}
-                      <small className="block muted">{lkr(t.price)}</small>
+                      <small className="block muted">
+                        {lkr(t.price)}
+                        {(t.admits ?? 1) > 1 && ` · ${t.admits} people`}
+                      </small>
                     </td>
                     <td>
                       <code>{spaced(t.code)}</code>

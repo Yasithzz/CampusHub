@@ -205,6 +205,8 @@ function checkEnd(d, ctx) {
 
 export const MAX_EVENT_PHOTOS = 8;
 
+export const MAX_ADMITS = 20;
+
 const ticketTypeSchema = z.object({
   id: z.preprocess(blankToUndefined, objectId.optional()),
   title: z.string().trim().min(1, "Give each ticket type a name, e.g. Single or Couple package").max(60, "Keep ticket names under 60 characters"),
@@ -213,6 +215,22 @@ const ticketTypeSchema = z.object({
     .min(1, "Ticket prices must be at least LKR 1")
     .max(1000000, "Ticket prices must be under LKR 1,000,000")
     .transform((n) => Math.round(n * 100) / 100),
+  admits: z.coerce
+    .number({ invalid_type_error: "Enter how many people each ticket lets in" })
+    .int("People per ticket must be a whole number")
+    .min(1, "Each ticket must let in at least 1 person")
+    .max(MAX_ADMITS, `One ticket can let in at most ${MAX_ADMITS} people`)
+    .optional()
+    .default(1),
+  limit: z.preprocess(
+    blankToUndefined,
+    z.coerce
+      .number({ invalid_type_error: "Enter a number of tickets" })
+      .int("Ticket limits must be whole numbers")
+      .min(1, "A ticket limit must be at least 1")
+      .max(100000)
+      .optional()
+  ),
 });
 
 export const eventSchema = z

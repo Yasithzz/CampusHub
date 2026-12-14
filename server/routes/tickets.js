@@ -8,7 +8,7 @@ import User from "../models/User.js";
 import { assertCanManage, assertRunsClub, isClubAdmin, requireAuth, requireRole } from "../auth.js";
 import { HttpError, asyncHandler } from "../errors.js";
 import { checkoutSchema, isObjectId, parse, scannersSchema, ticketCheckSchema } from "../validate.js";
-import { orderDto, registrationDeadlineOf, ticketDto } from "../serialize.js";
+import { orderDto, peopleIn, registrationDeadlineOf, ticketDto } from "../serialize.js";
 import { demoPaymentsAllowed, formatAmount, newTicketCode, payhereCheckout, payhereConfig, verifyPayhereNotice } from "../payments.js";
 import { notifySafely } from "../notify.js";
 import { formatWhen } from "../dates.js";
@@ -36,11 +36,28 @@ async function findEventOr404(id) {
   return event;
 }
 
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The update that takes an order's places and tickets (sign -1), or gives them back (+1):
+ * the venue's free places, and each ticket type's count. A type the club has removed since is skipped.
+ */
+function placesUpdate(items, people, sign) {
+  const inc = { seatsLeft: sign * people };
+  const arrayFilters = [];
+  items.forEach((item, i) => {
+    inc[`ticketTypes.$[t${i}].taken`] = -sign * item.quantity;
+    inc[`ticketTypes.$[t${i}].left`] = sign * item.quantity;
+    arrayFilters.push({ [`t${i}._id`]: item.type });
+  });
+  return [{ $inc: inc }, { arrayFilters }];
+}
+
 /** Ends one order that was not paid, and puts its tickets back on sale. */
 async function closeOrder(order, status, from = ["pending"]) {
   const closed = await Order.findOneAndUpdate({ _id: order._id, status: { $in: from } }, { $set: { status } });
   if (closed && closed.status === "pending") {
-    await Event.updateOne({ _id: closed.event }, { $inc: { seatsLeft: closed.quantity } });
+    await Event.updateOne({ _id: closed.event }, ...placesUpdate(closed.items, peopleIn(closed), 1));
   }
   return Boolean(closed);
 }
@@ -60,7 +77,8 @@ export async function fulfillOrder(orderId, { method, paymentId = "" }) {
   if (!before) return null; // already paid, or unknown
   // A payment that arrives after the hold ran out takes its tickets again if they are still there.
   if (before.status !== "pending") {
-    await Event.updateOne({ _id: before.event, seatsLeft: { $gte: before.quantity } }, { $inc: { seatsLeft: -before.quantity } });
+    const people = peopleIn(before);
+    await Event.updateOne({ _id: before.event, seatsLeft: { $gte: people } }, ...placesUpdate(before.items, people, -1));
   }
   const tickets = before.items.flatMap((item) =>
     Array.from({ length: item.quantity }, () => ({
@@ -70,6 +88,7 @@ export async function fulfillOrder(orderId, { method, paymentId = "" }) {
       user: before.user,
       typeTitle: item.title,
       price: item.price,
+      admits: item.admits ?? 1,
     }))
   );
   await Ticket.insertMany(tickets);
@@ -94,7 +113,7 @@ export async function fulfillOrder(orderId, { method, paymentId = "" }) {
     await notifySafely(club?.admins ?? [], {
       type: "event_full",
       title: `${event.title} is sold out`,
-      body: `All ${event.capacity} tickets are sold. Raise the maximum tickets if you have room.`,
+      body: `All ${event.capacity} places are taken. Raise the maximum people if the venue has room.`,
       link: `/manage/events/${event._id}/tickets`,
     });
   }
@@ -149,19 +168,41 @@ router.post(
       if (!type) throw new HttpError(400, "That ticket type is no longer sold. Refresh the page and try again");
       const same = chosen.find((c) => String(c.type) === String(type._id));
       if (same) same.quantity += quantity;
-      else chosen.push({ type: type._id, title: type.title, price: type.price, quantity });
+      else chosen.push({ type: type._id, title: type.title, price: type.price, quantity, admits: type.admits ?? 1 });
     }
     const quantity = chosen.reduce((n, c) => n + c.quantity, 0);
+    const people = chosen.reduce((n, c) => n + c.quantity * c.admits, 0);
     if (quantity === 0) throw new HttpError(400, "Choose at least one ticket");
     if (quantity > MAX_TICKETS_PER_ORDER) throw new HttpError(400, `You can buy up to ${MAX_TICKETS_PER_ORDER} tickets at a time`);
     const amount = Math.round(chosen.reduce((sum, c) => sum + c.price * c.quantity, 0) * 100) / 100;
 
-    // Hold the tickets atomically: only while enough are left.
+    // Hold the tickets atomically: only while the venue has room for everyone they let in,
+    // and each type with its own limit has enough left.
     await releaseExpired({ event: event._id });
-    const held = await Event.updateOne({ _id: event._id, seatsLeft: { $gte: quantity } }, { $inc: { seatsLeft: -quantity } });
+    const limited = chosen.filter((c) => event.ticketTypes.id(c.type).limit);
+    const room = { _id: event._id, seatsLeft: { $gte: people } };
+    if (limited.length) {
+      room.$and = limited.map((c) => ({ ticketTypes: { $elemMatch: { _id: c.type, left: { $gte: c.quantity } } } }));
+    }
+    const held = await Event.updateOne(room, ...placesUpdate(chosen, people, -1));
     if (held.modifiedCount === 0) {
-      const left = (await Event.findById(event._id, { seatsLeft: 1 }).lean())?.seatsLeft ?? 0;
-      throw new HttpError(409, left > 0 ? `Only ${left} ${left === 1 ? "ticket is" : "tickets are"} left` : "This event is sold out");
+      const current = await Event.findById(event._id, { seatsLeft: 1, ticketTypes: 1 }).lean();
+      const short = limited
+        .map((c) => ({ c, type: current?.ticketTypes.find((t) => String(t._id) === String(c.type)) }))
+        .find(({ c, type }) => type && type.limit - (type.taken ?? 0) < c.quantity);
+      if (short) {
+        const left = Math.max(short.type.limit - (short.type.taken ?? 0), 0);
+        throw new HttpError(409, left > 0 ? `Only ${plural(left, `${short.type.title} ticket is`, `${short.type.title} tickets are`)} left` : `${short.type.title} tickets are sold out`);
+      }
+      const left = current?.seatsLeft ?? 0;
+      throw new HttpError(
+        409,
+        left <= 0
+          ? "This event is sold out"
+          : people > quantity
+            ? `Only ${plural(left, "place is", "places are")} left, and these tickets need ${people}`
+            : `Only ${plural(left, "ticket is", "tickets are")} left`
+      );
     }
     let order;
     try {
@@ -170,12 +211,13 @@ router.post(
         event: event._id,
         items: chosen,
         quantity,
+        people,
         amount,
         phone,
         expiresAt: new Date(now + HOLD_MINUTES * 60000),
       });
     } catch (err) {
-      await Event.updateOne({ _id: event._id }, { $inc: { seatsLeft: quantity } });
+      await Event.updateOne({ _id: event._id }, ...placesUpdate(chosen, people, 1));
       throw err;
     }
 
@@ -296,7 +338,12 @@ router.post(
       sold: await Ticket.countDocuments({ event: event._id }),
     });
     if (!ticket) return res.json({ result: "not_found", ...(await counts()) });
-    const holder = { name: ticket.user?.name ?? "Unknown", studentId: ticket.user?.studentId ?? "", typeTitle: ticket.typeTitle };
+    const holder = {
+      name: ticket.user?.name ?? "Unknown",
+      studentId: ticket.user?.studentId ?? "",
+      typeTitle: ticket.typeTitle,
+      admits: ticket.admits ?? 1,
+    };
     if (String(ticket.event) !== String(event._id)) {
       const other = await Event.findById(ticket.event, { title: 1 }).lean();
       return res.json({ result: "wrong_event", otherEvent: other?.title ?? "another event", ticket: holder, ...(await counts()) });
@@ -342,17 +389,28 @@ router.get(
     await releaseExpired({ event: event._id });
     const [tickets, pending, scanners, members] = await Promise.all([
       Ticket.find({ event: event._id }).sort({ createdAt: -1 }).populate("user", "name email studentId").lean(),
-      Order.aggregate([{ $match: { event: event._id, status: "pending" } }, { $group: { _id: null, n: { $sum: "$quantity" } } }]),
+      Order.aggregate([
+        { $match: { event: event._id, status: "pending" } },
+        { $group: { _id: null, n: { $sum: { $ifNull: ["$people", "$quantity"] } } } },
+      ]),
       User.find({ _id: { $in: event.scanners ?? [] } }, { name: 1, email: 1 }).lean(),
       User.find({ _id: { $in: club.members } }, { name: 1, email: 1 }).sort({ name: 1 }).lean(),
     ]);
-    const byType = new Map();
+    // Every type on sale, even unsold ones, then any no longer sold that still have tickets.
+    const row = (title, admits, limit = null, left = null) => ({ title, admits, limit, left, sold: 0, people: 0, revenue: 0, checkedIn: 0 });
+    const byType = new Map(
+      event.ticketTypes.map((t) => [
+        t.title,
+        row(t.title, t.admits ?? 1, t.limit ?? null, t.limit ? Math.max(t.limit - (t.taken ?? 0), 0) : null),
+      ])
+    );
     for (const t of tickets) {
-      const row = byType.get(t.typeTitle) ?? { title: t.typeTitle, sold: 0, revenue: 0, checkedIn: 0 };
-      row.sold += 1;
-      row.revenue += t.price;
-      if (t.status === "used") row.checkedIn += 1;
-      byType.set(t.typeTitle, row);
+      const r = byType.get(t.typeTitle) ?? row(t.typeTitle, t.admits ?? 1);
+      r.sold += 1;
+      r.people += t.admits ?? 1;
+      r.revenue += t.price;
+      if (t.status === "used") r.checkedIn += 1;
+      byType.set(t.typeTitle, r);
     }
     const person = (u) => ({ id: String(u._id), name: u.name, email: u.email });
     res.json({
@@ -360,6 +418,8 @@ router.get(
       available: event.seatsLeft,
       held: pending[0]?.n ?? 0,
       sold: tickets.length,
+      people: tickets.reduce((n, t) => n + (t.admits ?? 1), 0),
+      peopleIn: tickets.filter((t) => t.status === "used").reduce((n, t) => n + (t.admits ?? 1), 0),
       revenue: Math.round(tickets.reduce((s, t) => s + t.price, 0) * 100) / 100,
       checkedIn: tickets.filter((t) => t.status === "used").length,
       types: [...byType.values()],
@@ -368,6 +428,7 @@ router.get(
         code: t.code,
         typeTitle: t.typeTitle,
         price: t.price,
+        admits: t.admits ?? 1,
         status: t.status,
         usedAt: t.usedAt?.toISOString() ?? null,
         holder: t.user ? { name: t.user.name, email: t.user.email, studentId: t.user.studentId ?? "" } : null,

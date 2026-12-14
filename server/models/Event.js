@@ -11,9 +11,16 @@ const fieldSchema = new mongoose.Schema({
 });
 
 // A kind of ticket sold for an event, e.g. "Single" or "Couple package", with its price in LKR.
+// admits is how many people one ticket lets in (2 for a couple), and each of them takes a place.
+// limit, when set, caps how many tickets of this type are sold. taken counts tickets sold or held,
+// and left (limit - taken) is kept beside it so a hold can check it atomically.
 const ticketTypeSchema = new mongoose.Schema({
   title: { type: String, required: true, trim: true, maxlength: 60 },
   price: { type: Number, required: true, min: 1 },
+  admits: { type: Number, default: 1, min: 1 },
+  limit: { type: Number, min: 1 },
+  taken: { type: Number, default: 0 },
+  left: { type: Number },
 });
 
 const eventSchema = new mongoose.Schema(
@@ -47,7 +54,7 @@ const eventSchema = new mongoose.Schema(
     photos: [{ type: mongoose.Schema.Types.ObjectId, ref: "Image" }],
     fields: [fieldSchema],
     // Ticketed events sell tickets instead of free registration. capacity is then the most
-    // tickets that can be sold, and seatsLeft the tickets still available.
+    // people the venue holds, and seatsLeft the places still free: a couple ticket takes two.
     ticketed: { type: Boolean, default: false },
     ticketTypes: [ticketTypeSchema],
     // People the club admins let scan tickets at the door, besides themselves.

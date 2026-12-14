@@ -182,6 +182,9 @@ export default function ScanTickets() {
                 <span className="tag">{result.ticket.typeTitle}</span>
               </p>
             )}
+            {result.result === "valid" && (result.ticket?.admits ?? 1) > 1 && (
+              <p className="scan-admits">Let in {result.ticket.admits} people on this ticket</p>
+            )}
             <p>
               {result.result === "used" && result.usedAt
                 ? `Checked in at ${formatTime(result.usedAt)}${result.usedBy ? ` by ${result.usedBy}` : ""}.`

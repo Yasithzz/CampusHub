@@ -2261,3 +2261,23 @@ input, select, textarea { font-size: 0.95rem; padding: 0.58rem 0.75rem; }
   .lc-card { scroll-snap-align: start; }
 }
 @media (prefers-reduced-motion: reduce) { .lc-pulse { animation: none; } }
+
+/* ticket types: people per ticket and an optional limit */
+.ticket-type-row { grid-template-columns: minmax(0, 1fr) 150px 120px 130px auto; }
+.ticket-type-cols {
+  display: grid; grid-template-columns: minmax(0, 1fr) 150px 120px 130px auto; gap: 0.6rem; padding-right: 5.2rem;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted);
+}
+.ticket-type-row .col-label { display: none; }
+@media (max-width: 760px) {
+  .ticket-type-cols { display: none; }
+  .ticket-type-row {
+    grid-template-columns: 1fr 1fr; padding-bottom: 0.7rem; border-bottom: 1px dashed var(--brand-soft);
+  }
+  .ticket-type-row > .field:first-child, .ticket-type-row > .price-field { grid-column: span 2; }
+  .ticket-type-row .col-label { display: block; font-size: 0.75rem; font-weight: 600; color: var(--muted); margin-bottom: 0.2rem; }
+  .ticket-type-row .btn { grid-column: span 2; justify-self: start; }
+}
+.ticket-pick-facts { color: var(--muted); font-size: 0.75rem; font-weight: 500; }
+.ticket-pick li.sold-out { opacity: 0.6; }
+.scan-admits { display: inline-block; margin: 0.3rem 0 0; padding: 0.3rem 0.7rem; border-radius: 999px; background: #fff; color: #166534; font-weight: 800; font-size: 0.9rem; }

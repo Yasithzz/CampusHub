@@ -1315,7 +1315,7 @@ describe("CampusHub API", () => {
     // The club can't switch off ticket sales or go below what is sold.
     const edit = (changes) => call("PUT", `/api/events/${event.id}`, { token: ctx.admin1, body: { ...body, ticketTypes: event.ticketTypes, ...changes } });
     assert.match((await edit({ ticketed: false })).data.message, /already been sold/);
-    assert.match((await edit({ capacity: 2 })).data.message, /tickets already sold/);
+    assert.match((await edit({ capacity: 2 })).data.message, /places already taken/);
     const edited = await edit({ capacity: 8, photoIds: [] });
     assert.equal(edited.status, 200);
     assert.equal(edited.data.ticketTypes[0].id, single.id, "ticket types keep their ids");
@@ -1356,6 +1356,79 @@ describe("CampusHub API", () => {
     assert.equal((await call("DELETE", `/api/events/${event.id}`, { token: ctx.admin1 })).status, 204);
     assert.equal(await Ticket.exists({ event: event.id }), null);
     assert.equal(await Order.exists({ event: event.id }), null);
+  });
+
+  it("a couple ticket takes two places, and a ticket type can have its own limit", async () => {
+    const body = {
+      title: "Valentine's Dance",
+      eventDate: futureDate(7),
+      venue: "Main Hall",
+      capacity: 6,
+      imageId: (await uploadImage(ctx.admin1)).data.id,
+      clubId: ctx.club.id,
+      ticketed: true,
+      ticketTypes: [
+        { title: "Single", price: 1000 },
+        { title: "Couple package", price: 1800, admits: 2, limit: 2 },
+      ],
+    };
+    const bad = await call("POST", "/api/events", { token: ctx.admin1, body: { ...body, ticketTypes: [{ title: "Group", price: 1, admits: 0 }] } });
+    assert.equal(bad.status, 400, "a ticket lets in at least one person");
+    const createdDance = await call("POST", "/api/events", { token: ctx.admin1, body });
+    assert.equal(createdDance.status, 201, createdDance.data?.message);
+    const event = createdDance.data;
+    const [single, couple] = event.ticketTypes;
+    assert.deepEqual([single.admits, single.limit, single.left], [1, null, null]);
+    assert.deepEqual([couple.admits, couple.limit, couple.left], [2, 2, 2]);
+
+    const checkout = (token, items) =>
+      call("POST", "/api/tickets/checkout", { token, body: { eventId: event.id, items, phone: "0771234567" } });
+    const tooMany = await checkout(ctx.nimal.token, [{ typeId: couple.id, quantity: 3 }]);
+    assert.equal(tooMany.status, 409, "only 2 couple packages");
+    assert.match(tooMany.data.message, /Only 2 Couple package tickets are left/);
+
+    // 2 couples and 1 single: 3 tickets, 5 people.
+    const order = await checkout(ctx.nimal.token, [
+      { typeId: couple.id, quantity: 2 },
+      { typeId: single.id, quantity: 1 },
+    ]);
+    assert.equal(order.status, 201, order.data?.message);
+    let now = (await call("GET", `/api/events/${event.id}`)).data;
+    assert.equal(now.registeredCount, 5, "places count people");
+    assert.equal(now.ticketTypes[1].left, 0);
+    assert.match((await checkout(ctx.kasun.token, [{ typeId: couple.id, quantity: 1 }])).data.message, /sold out/);
+    assert.equal((await checkout(ctx.kasun.token, [{ typeId: single.id, quantity: 2 }])).status, 409, "1 place left");
+
+    const paid = (await call("POST", `/api/tickets/orders/${order.data.orderId}/demo-pay`, { token: ctx.nimal.token })).data;
+    assert.equal(paid.people, 5);
+    assert.deepEqual(paid.tickets.map((t) => t.admits).sort(), [1, 2, 2]);
+    const coupleTicket = paid.tickets.find((t) => t.admits === 2);
+    const scanned = await call("POST", "/api/tickets/check", { token: ctx.admin1, body: { eventId: event.id, code: coupleTicket.code } });
+    assert.equal(scanned.data.ticket.admits, 2, "the scanner sees it lets in two");
+
+    // A cancelled hold gives back its places and its type's tickets.
+    const held = await checkout(ctx.kasun.token, [{ typeId: single.id, quantity: 1 }]);
+    await call("POST", `/api/tickets/orders/${held.data.orderId}/cancel`, { token: ctx.kasun.token });
+    now = (await call("GET", `/api/events/${event.id}`)).data;
+    assert.equal(now.registeredCount, 5);
+
+    // The club can raise a type's limit, not lower it below what is sold.
+    const edit = (ticketTypes, extra = {}) =>
+      call("PUT", `/api/events/${event.id}`, { token: ctx.admin1, body: { ...body, ticketTypes, ...extra } });
+    const lower = await edit([single, { ...couple, limit: 1 }]);
+    assert.equal(lower.status, 400);
+    assert.match(lower.data.message, /cannot be lower than 2/);
+    const raised = await edit([single, { ...couple, limit: 4 }], { capacity: 10 });
+    assert.equal(raised.status, 200, raised.data?.message);
+    assert.equal(raised.data.ticketTypes[1].left, 2, "sold tickets carry over");
+    const summary = (await call("GET", `/api/tickets/events/${event.id}/summary`, { token: ctx.admin1 })).data;
+    assert.equal(summary.people, 5);
+    assert.equal(summary.peopleIn, 2);
+    assert.deepEqual(
+      summary.types.map((t) => [t.title, t.sold, t.people, t.left]),
+      [["Single", 1, 1, null], ["Couple package", 2, 4, 2]]
+    );
+    await call("DELETE", `/api/events/${event.id}`, { token: ctx.admin1 });
   });
 
   it("PayHere payments are signed, and only a verified success issues tickets", async () => {
