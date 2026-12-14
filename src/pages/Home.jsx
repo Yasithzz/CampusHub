@@ -7,12 +7,30 @@ import { useNow } from "../useNow";
 import Avatar from "../components/Avatar";
 import ClubCard from "../components/ClubCard";
 import EventCard from "../components/EventCard";
+import AlbumCard from "../components/AlbumCard";
 import Icon from "../components/Icon";
 import Notice from "../components/Notice";
 import Reveal from "../components/Reveal";
 
 // The word in the headline changes every few seconds.
 const WORDS = ["next event", "people", "club", "passion"];
+
+// What the wall on the home page shows.
+const WALL_FILTERS = [
+  ["all", "Everything"],
+  ["events", "Events"],
+  ["albums", "Photo albums"],
+];
+
+/** Upcoming events and new albums taken turn about, so both show near the top. */
+function mixWall(events, albums) {
+  const items = [];
+  for (let i = 0; i < Math.max(events.length, albums.length); i += 1) {
+    if (events[i]) items.push({ kind: "event", item: events[i] });
+    if (albums[i]) items.push({ kind: "album", item: albums[i] });
+  }
+  return items;
+}
 
 const FEATURES = [
   {
@@ -154,8 +172,9 @@ export default function Home() {
       api.get("/clubs"),
       api.get("/events?featured=1"),
       api.get("/clubs/rankings?period=month").catch(() => null),
+      api.get("/albums?limit=6").catch(() => []),
     ])
-      .then(([events, clubs, spotlight, rankings]) => {
+      .then(([events, clubs, spotlight, rankings, albums]) => {
         const upcoming = events
           .filter((e) => !isPast(e.eventDate) && !e.cancelled)
           .sort((a, b) => new Date(a.eventDate) - new Date(b.eventDate));
@@ -165,7 +184,7 @@ export default function Home() {
           .slice(0, 3)
           .filter((r) => byId.has(r.club.id))
           .map((r) => ({ ...byId.get(r.club.id), rank: r.rank, points: r.points }));
-        setData({ events, upcoming, clubs, topClubs, members, spotlight });
+        setData({ events, upcoming, clubs, topClubs, members, spotlight, albums });
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -175,6 +194,14 @@ export default function Home() {
   // Leave out events that have just started from "what's next".
   const upcoming = (data?.upcoming ?? []).filter((e) => new Date(e.eventDate).getTime() > now);
   const firstName = user?.name.split(/\s+/)[0];
+  const [wallFilter, setWallFilter] = useState("all");
+  const albums = data?.albums ?? [];
+  const wall =
+    wallFilter === "events"
+      ? upcoming.slice(0, 9).map((item) => ({ kind: "event", item }))
+      : wallFilter === "albums"
+        ? albums.map((item) => ({ kind: "album", item }))
+        : mixWall(upcoming.slice(0, 6), albums).slice(0, 9);
 
   return (
     <>
@@ -295,18 +322,27 @@ export default function Home() {
         <Reveal className="section-head">
           <div>
             <span className="kicker">
-              <Icon name="calendar" size={14} /> Coming up
+              <Icon name="spark" size={14} /> The campus wall
             </span>
             <h2 id="coming-up" className="display-title">
-              What's on next
+              What's happening
             </h2>
           </div>
-          {upcoming.length > 0 && (
+          {upcoming.length > 0 && wallFilter !== "albums" && (
             <Link to="/events" className="pill-link">
               See all events <Icon name="arrow" size={16} />
             </Link>
           )}
         </Reveal>
+        {data && albums.length > 0 && (
+          <div className="segmented wall-filter" role="group" aria-label="What to show on the wall">
+            {WALL_FILTERS.map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={wallFilter === key} onClick={() => setWallFilter(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {data === null && !error && (
           <div className="ecard-grid" aria-label="Loading events">
             {[0, 1, 2].map((i) => (
@@ -314,13 +350,17 @@ export default function Home() {
             ))}
           </div>
         )}
-        {data && upcoming.length === 0 && (
-          <p className="empty">No upcoming events yet. Check back soon, or join a club to hear first.</p>
+        {data && wall.length === 0 && (
+          <p className="empty">
+            {wallFilter === "albums"
+              ? "No photo albums yet."
+              : "Nothing coming up yet. Check back soon, or join a club to hear first."}
+          </p>
         )}
-        <div className="ecard-grid">
-          {upcoming.slice(0, 6).map((event, i) => (
-            <Reveal key={event.id} delay={(i % 3) * 90}>
-              <EventCard event={event} />
+        <div className="ecard-grid wall-grid">
+          {wall.map(({ kind, item }, i) => (
+            <Reveal key={`${kind}-${item.id}`} delay={(i % 3) * 90}>
+              {kind === "event" ? <EventCard event={item} /> : <AlbumCard album={item} showClub />}
             </Reveal>
           ))}
         </div>

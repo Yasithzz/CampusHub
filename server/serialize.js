@@ -142,6 +142,8 @@ export const albumSummaryDto = (album) => {
       : null,
     coverImageId: cover ? String(cover.image) : null,
     coverPhotoId: cover ? String(cover._id) : null,
+    // The cover and the next few photos, for the collage on album cards.
+    previewImageIds: (cover ? [cover, ...photos.filter((p) => p !== cover)] : []).slice(0, 4).map((p) => String(p.image)),
     photoCount: photos.length,
     createdAt: iso(album.createdAt ?? Date.now()),
   };
