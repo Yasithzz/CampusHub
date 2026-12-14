@@ -1678,3 +1678,9 @@ h1, h2, h3 { letter-spacing: -0.025em; }
   .countdown { width: 100%; }
   .countdown-part { flex: 1; }
 }
+
+/* My space hero photo */
+.photo-me { padding-block: clamp(2.25rem, 5vw, 3.25rem); }
+.photo-me .bg-photo { object-position: center 22%; }
+.photo-me .me-avatar { box-shadow: 0 0 0 4px rgb(255 255 255 / 0.2), 0 12px 30px -8px rgb(0 0 0 / 0.6); }
+.photo-me .me-hello h1 { text-shadow: 0 2px 20px rgb(0 0 0 / 0.35); }

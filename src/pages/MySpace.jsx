@@ -51,7 +51,8 @@ export default function MySpace() {
 
   return (
     <>
-      <section className="me-hero">
+      <section className="me-hero has-photo photo-me">
+        <img className="bg-photo" src="/images/banner-me.webp" alt="" />
         <div className="aurora aurora-soft" aria-hidden="true">
           <span />
           <span />
