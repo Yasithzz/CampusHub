@@ -59,7 +59,7 @@ function HeroCards({ events }) {
     );
   }
   return (
-    <div className="hero-visual">
+    <div className={`hero-visual cards-${events.length}`}>
       {events.map((event, i) => (
         <Link key={event.id} to={`/events/${event.id}`} className={`float-card float-${i + 1}`}>
           <span className="float-card-media">
@@ -197,8 +197,9 @@ export default function Home() {
       <Notice>{error}</Notice>
 
       {data?.spotlight.length > 0 && (
-        <section className="section" aria-labelledby="spotlight">
-          <Reveal className="section-head">
+        <section className="band band-light" aria-labelledby="spotlight">
+          <div className="band-inner">
+            <Reveal className="section-head">
             <div>
               <span className="kicker">
                 <Icon name="spark" size={14} /> Spotlight
@@ -207,7 +208,7 @@ export default function Home() {
                 Don't miss these
               </h2>
             </div>
-            <span className="muted">The events clubs are most excited about</span>
+            <span className="section-note">The events clubs are most excited about</span>
           </Reveal>
           <div className="spot-rail">
             {data.spotlight.map((event, i) => (
@@ -234,10 +235,12 @@ export default function Home() {
               </Reveal>
             ))}
           </div>
+          </div>
         </section>
       )}
 
-      <section className="section" aria-labelledby="coming-up">
+      <section className="band band-tint" aria-labelledby="coming-up">
+        <div className="band-inner">
         <Reveal className="section-head">
           <div>
             <span className="kicker">
@@ -270,10 +273,13 @@ export default function Home() {
             </Reveal>
           ))}
         </div>
+        </div>
       </section>
 
       {!user && (
-        <section className="section" aria-labelledby="why">
+        <section className="band band-dark" aria-labelledby="why">
+          <span className="band-glow" aria-hidden="true" />
+          <div className="band-inner">
           <Reveal className="section-head">
             <div>
               <span className="kicker">
@@ -283,6 +289,7 @@ export default function Home() {
                 Campus life, made simple
               </h2>
             </div>
+            <span className="section-note">From finding an event to joining a club, all in one place.</span>
           </Reveal>
           <div className="bento">
             {FEATURES.map((f, i) => {
@@ -315,11 +322,13 @@ export default function Home() {
               );
             })}
           </div>
+          </div>
         </section>
       )}
 
       {data?.topClubs.length > 0 && (
-        <section className="section" aria-labelledby="clubs-preview">
+        <section className="band band-light" aria-labelledby="clubs-preview">
+          <div className="band-inner">
           <Reveal className="section-head">
             <div>
               <span className="kicker">
@@ -346,6 +355,7 @@ export default function Home() {
                 </ClubCard>
               </Reveal>
             ))}
+          </div>
           </div>
         </section>
       )}

@@ -1583,3 +1583,85 @@ h1, h2, h3 { letter-spacing: -0.025em; }
 @media (max-width: 760px) {
   .has-photo::before { background: linear-gradient(0deg, rgb(12 10 29 / 0.95) 10%, rgb(12 10 29 / 0.7) 100%); }
 }
+
+/* ---------- home: full-width bands under the hero ---------- */
+.band {
+  position: relative; isolation: isolate; overflow: hidden;
+  margin-inline: calc(50% - 50vw); padding: clamp(3.5rem, 7vw, 5.5rem) 1.25rem;
+}
+.band-inner { position: relative; max-width: var(--container); margin: 0 auto; }
+.band .section-head { margin-bottom: 2rem; }
+.section-note { color: var(--muted); max-width: 36ch; text-align: right; }
+
+/* White, with a dotted pattern that fades out */
+.band-light { background: var(--surface); }
+.band-light::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background-image: radial-gradient(rgb(91 69 245 / 0.16) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 60% 70% at 100% 0%, #000 10%, transparent 70%);
+}
+.band-light + .band-light { border-top: 1px solid var(--line); }
+
+/* Soft lavender wash with coloured light */
+.band-tint {
+  background:
+    radial-gradient(600px 320px at 8% 0%, rgb(91 69 245 / 0.12), transparent 70%),
+    radial-gradient(520px 300px at 95% 100%, rgb(240 71 155 / 0.10), transparent 70%),
+    linear-gradient(180deg, #f1eeff, #f8f7fd);
+  border-block: 1px solid var(--line);
+}
+
+/* Dark band with a fine grid: features for visitors */
+.band-dark { background: var(--night); color: #fff; }
+.band-dark::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background-image: linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000 30%, transparent 85%);
+}
+.band-glow {
+  position: absolute; z-index: -1; width: 620px; height: 620px; right: -160px; top: -260px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(155 77 255 / 0.45), transparent); pointer-events: none;
+}
+.band-dark .display-title { color: #fff; }
+.band-dark .kicker { color: var(--accent); }
+.band-dark .section-note { color: rgb(255 255 255 / 0.6); }
+.band-dark .bento-tile {
+  background: rgb(255 255 255 / 0.05); border-color: rgb(255 255 255 / 0.1); box-shadow: none;
+  backdrop-filter: blur(6px); transition: border-color 0.3s, background-color 0.3s;
+}
+.band-dark .bento-tile:hover { border-color: rgb(198 244 94 / 0.45); background: rgb(255 255 255 / 0.08); }
+.band-dark .bento-tile h3 { color: #fff; }
+.band-dark .bento-tile p { color: rgb(255 255 255 / 0.65); }
+.band-dark .bento-icon { background: rgb(198 244 94 / 0.12); color: var(--accent); }
+.band-dark .bento-big {
+  background: linear-gradient(150deg, #5b45f5 0%, #3a22b8 55%, #1d1366 100%); border-color: transparent;
+}
+.band-dark .bento-big p { color: rgb(255 255 255 / 0.8); }
+.band-dark .bento-big .bento-icon { background: rgb(255 255 255 / 0.15); color: #fff; }
+.band-dark .bento > :last-child { background: linear-gradient(135deg, rgb(198 244 94 / 0.16), rgb(240 71 155 / 0.12)); }
+.band-dark .bento-link:hover h3 { color: var(--accent); }
+
+/* Marquee sits as a thin strip between the hero and the bands */
+.marquee { background: var(--surface); border-bottom: 1px solid var(--line); }
+.band:first-of-type { border-top: 0; }
+
+/* The CTA follows the last band */
+.band + .cta-glow, .band ~ .cta-glow { margin-top: 4rem; }
+
+/* Hero with two or one event cards: keep them apart */
+.hero-visual.cards-2 .float-1 { top: 4%; left: 0; }
+.hero-visual.cards-2 .float-2 { top: auto; bottom: 10%; right: 0; }
+.hero-visual.cards-2 .float-badge { bottom: 2%; right: 46%; }
+.hero-visual.cards-1 .float-1 { top: 16%; left: 50%; margin-left: -130px; }
+.hero-visual.cards-1 .float-badge { bottom: 18%; right: 10%; }
+@media (max-width: 760px) {
+  .section-note { display: none; }
+  .hero-visual.cards-2 .float-2 { bottom: 4%; }
+  .hero-visual.cards-1 .float-1 { margin-left: -100px; }
+  .band { padding-block: 3rem; }
+}
+@media (max-width: 760px) {
+  .hero-visual.cards-2 .float-badge { right: auto; left: 2%; bottom: 0; }
+}
