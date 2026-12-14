@@ -30,6 +30,10 @@ const eventSchema = new mongoose.Schema(
     // Postponed: the date it was first planned for, and why it moved.
     postponedFrom: { type: Date },
     postponeReason: { type: String, default: "", maxlength: 300 },
+    // Students see a started event as "Happening now" only after one of the club's admins
+    // approves it: when, and by whom.
+    liveApprovedAt: { type: Date },
+    liveApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     image: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
     fields: [fieldSchema],
     club: { type: mongoose.Schema.Types.ObjectId, ref: "Club", required: true },

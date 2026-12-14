@@ -13,7 +13,9 @@ const PREFERENCE_OF = {
   event_postponed: "eventUpdates",
   registered: "registrations",
   reminder: "reminders",
+  event_live: "reminders",
   event_full: "clubActivity",
+  live_request: "clubActivity",
   join_request: "clubActivity",
   club_created: "clubActivity",
   // club_admin, club_closed and member_removed change what the person can do, so they are always sent.

@@ -15,7 +15,7 @@ import {
   parse,
   profileSchema,
 } from "../validate.js";
-import { accountDto, clubDto, eventDto, notificationDto } from "../serialize.js";
+import { LIVE_HOURS, accountDto, clubDto, eventDto, notificationDto } from "../serialize.js";
 import { notifySafely } from "../notify.js";
 import { formatWhen } from "../dates.js";
 import { MAX_IMAGE_BYTES, deleteImages, sniffImageType } from "../images.js";
@@ -164,11 +164,46 @@ async function addReminders(user) {
   }
 }
 
+/** Asks a club admin, once per event, to approve showing a started event as "Happening now". */
+async function addLiveRequests(user) {
+  if (user.notificationSettings?.clubActivity === false) return;
+  const clubs = await Club.find({ admins: user._id }, { _id: 1 }).lean();
+  if (clubs.length === 0) return;
+  const now = Date.now();
+  const events = await Event.find(
+    {
+      club: { $in: clubs.map((c) => c._id) },
+      eventDate: { $gt: new Date(now - LIVE_HOURS * 3600000), $lte: new Date(now) },
+      cancelled: { $ne: true },
+      liveApprovedAt: { $exists: false },
+    },
+    { title: 1, eventDate: 1 }
+  ).lean();
+  for (const event of events) {
+    await Notification.updateOne(
+      { user: user._id, key: `live:${event._id}:${event.eventDate.getTime()}` },
+      {
+        $setOnInsert: {
+          type: "live_request",
+          title: `${event.title} has started`,
+          body: "Approve it to show students it's happening now.",
+          link: `/events/${event._id}`,
+          read: false,
+        },
+      },
+      { upsert: true }
+    ).catch((err) => {
+      if (err.code !== 11000) throw err;
+    });
+  }
+}
+
 router.get(
   "/notifications",
   requireAuth,
   asyncHandler(async (req, res) => {
     await addReminders(req.user);
+    await addLiveRequests(req.user);
     const [list, unread] = await Promise.all([
       Notification.find({ user: req.user._id, hidden: { $ne: true } }).sort({ createdAt: -1, _id: -1 }).limit(50).lean(),
       Notification.countDocuments({ user: req.user._id, read: false, hidden: { $ne: true } }),

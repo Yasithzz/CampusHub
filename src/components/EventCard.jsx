@@ -1,12 +1,13 @@
 import { Link } from "react-router-dom";
 import { imageUrl } from "../api";
-import { eventStatus, formatTime, isLive, isPast } from "../utils";
+import { eventStatus, formatTime, isLive, isOnNow, isPast } from "../utils";
 import Icon from "./Icon";
 
 /** An event as a card with its picture: used in grids on the home and events pages. */
 export default function EventCard({ event, registered = false, children }) {
   const date = new Date(event.eventDate);
   const live = isLive(event);
+  const started = !live && isOnNow(event);
   const past = isPast(event.eventDate) && !live;
   const left = Math.max(event.capacity - event.registeredCount, 0);
   const percent = Math.min(100, Math.round((event.registeredCount / event.capacity) * 100));
@@ -66,8 +67,10 @@ export default function EventCard({ event, registered = false, children }) {
                 ? "Cancelled"
                 : live
                   ? `Happening now · ${event.registeredCount} going`
-                  : past
-                    ? "Finished"
+                  : started
+                    ? "Started"
+                    : past
+                      ? "Finished"
                     : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
             </small>
           </div>

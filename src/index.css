@@ -1737,3 +1737,10 @@ h1, h2, h3 { letter-spacing: -0.025em; }
 @media (max-width: 760px) {
   .ticket-live .ticket-stub { border-top-color: rgb(255 255 255 / 0.5); }
 }
+
+/* Club admin: approve showing a started event as happening now */
+.live-request { background: #fff4e5; color: #7a3d00; border-radius: var(--radius); padding: 0.85rem 1rem; }
+.btn-live { background: var(--live); color: #fff; border-color: transparent; gap: 0.6rem; box-shadow: 0 10px 24px -12px rgb(240 51 107 / 0.9); }
+.btn-live:hover:not(:disabled) { background: #d61f57; color: #fff; }
+.btn-live .live-dot { background: #fff; width: 8px; height: 8px; }
+.btn-live .live-dot::after { border-color: #fff; inset: -4px; }

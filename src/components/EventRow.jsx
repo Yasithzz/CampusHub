@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 import { imageUrl } from "../api";
-import { eventStatus, formatShort, isLive, isPast } from "../utils";
+import { eventStatus, formatShort, isLive, isOnNow, isPast } from "../utils";
 
 export default function EventRow({ event, children }) {
   const date = new Date(event.eventDate);
   const live = isLive(event);
+  const started = !live && isOnNow(event);
   const past = isPast(event.eventDate) && !live;
   const left = Math.max(event.capacity - event.registeredCount, 0);
   const percent = Math.min(100, Math.round((event.registeredCount / event.capacity) * 100));
@@ -49,7 +50,7 @@ export default function EventRow({ event, children }) {
             <span className={percent >= 85 ? "hot" : ""} style={{ width: `${percent}%` }} />
           </div>
           <small>
-            {event.cancelled ? "Cancelled" : live ? "Happening now" : past ? "Finished" : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
+            {event.cancelled ? "Cancelled" : live ? "Happening now" : started ? "Started" : past ? "Finished" : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
           </small>
           {!past && !live && event.registrationOpen && (
             <small className="seats-deadline">Registration closes {formatShort(event.registrationDeadline)}</small>

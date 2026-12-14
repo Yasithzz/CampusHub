@@ -8,6 +8,8 @@ export const NOTIFICATION_TYPES = [
   "registration_extended",
   "registered",
   "reminder",
+  "event_live",
+  "live_request",
   "event_full",
   "club_created",
   "club_admin",

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
+import Notification from "../models/Notification.js";
 import Registration from "../models/Registration.js";
 import User from "../models/User.js";
 import { assertCanManage, assertRunsClub, requireAuth, requireRole } from "../auth.js";
@@ -11,12 +12,13 @@ import {
   cancelEventSchema,
   eventSchema,
   featureSchema,
+  liveSchema,
   isObjectId,
   parse,
   postponeEventSchema,
   registrationWindowSchema,
 } from "../validate.js";
-import { eventDto, registrationDeadlineOf } from "../serialize.js";
+import { LIVE_HOURS, eventDto, inLiveWindow, registrationDeadlineOf } from "../serialize.js";
 import { assertImage, deleteImages } from "../images.js";
 import { findClubOr404 } from "./clubs.js";
 import { notifySafely } from "../notify.js";
@@ -260,6 +262,41 @@ router.put(
       await Event.updateMany({ club: event.club, featured: true, _id: { $ne: event._id } }, { $set: { featured: false } });
     }
     await Event.updateOne({ _id: event._id }, { $set: { featured } });
+    res.json(eventDto(await withClub(event._id)));
+  })
+);
+
+// Show a started event to students as "Happening now" ({ live: true }), or stop showing it.
+// Only the club's own admins decide this, and only while the event is on.
+router.put(
+  "/:id/live",
+  requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    const event = await findEventOr404(req.params.id);
+    assertRunsClub(req.user, await findClubOr404(String(event.club)));
+    assertNotCancelled(event);
+    const { live } = parse(liveSchema, req.body);
+    if (live) {
+      if (event.eventDate.getTime() > Date.now()) throw new HttpError(400, "You can show it as happening once it has started");
+      if (!inLiveWindow(event)) throw new HttpError(400, `This event started more than ${LIVE_HOURS} hours ago`);
+    }
+    const wasLive = Boolean(event.liveApprovedAt);
+    await Event.updateOne(
+      { _id: event._id },
+      live
+        ? { $set: { liveApprovedAt: event.liveApprovedAt ?? new Date(), liveApprovedBy: event.liveApprovedBy ?? req.user._id } }
+        : { $unset: { liveApprovedAt: 1, liveApprovedBy: 1 } }
+    );
+    // The request to approve is answered for every admin of the club.
+    await Notification.updateMany({ key: new RegExp(`^live:${event._id}:`) }, { $set: { read: true } });
+    if (live && !wasLive) {
+      await notifySafely(othersThan(await registeredUsers(event._id), req.user), {
+        type: "event_live",
+        title: `${event.title} is happening now`,
+        body: `It started at ${formatWhen(event.eventDate)} at ${event.venue}. Head over!`,
+        link: `/events/${event._id}`,
+      });
+    }
     res.json(eventDto(await withClub(event._id)));
   })
 );

@@ -13,6 +13,8 @@ const ICONS = {
   event_postponed: "⇢",
   registered: "✓",
   reminder: "⏰",
+  event_live: "◉",
+  live_request: "◉",
   event_full: "●",
   club_created: "+",
   club_admin: "★",

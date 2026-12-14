@@ -1033,6 +1033,43 @@ describe("CampusHub API", () => {
     assert.equal((await latest()).id, note.id);
   });
 
+  it("a started event shows as happening now only after a club admin approves", async () => {
+    const image = (await uploadImage(ctx.admin1)).data.id;
+    const body = { title: "Open Mic", eventDate: futureDate(2), venue: "Hall", capacity: 10, imageId: image, clubId: ctx.club.id };
+    const event = (await call("POST", "/api/events", { token: ctx.admin1, body })).data;
+    await call("POST", `/api/events/${event.id}/register`, { token: ctx.nimal.token, body: {} });
+    const setLive = (live, token = ctx.admin1) => call("PUT", `/api/events/${event.id}/live`, { token, body: { live } });
+
+    assert.equal((await setLive(true)).status, 400, "not before it starts");
+
+    // It starts.
+    await Event.updateOne({ _id: event.id }, { $set: { eventDate: new Date(Date.now() - 10 * 60000) } });
+    assert.equal((await call("GET", `/api/events/${event.id}`)).data.liveApproved, false);
+    const adminNotes = async () => (await call("GET", "/api/me/notifications", { token: ctx.admin1 })).data.list;
+    const ask = (await adminNotes()).filter((n) => n.type === "live_request" && n.link === `/events/${event.id}`);
+    assert.equal(ask.length, 1, "the club admin is asked to approve");
+    assert.match(ask[0].title, /Open Mic has started/);
+    assert.equal((await adminNotes()).filter((n) => n.type === "live_request" && n.link === `/events/${event.id}`).length, 1, "only once");
+
+    assert.equal((await setLive(true, ctx.nimal.token)).status, 403, "students cannot approve");
+    assert.equal((await setLive(true, ctx.root)).status, 403, "only the club's own admins");
+    const approved = await setLive(true);
+    assert.equal(approved.status, 200);
+    assert.equal(approved.data.liveApproved, true);
+    const studentNote = (await call("GET", "/api/me/notifications", { token: ctx.nimal.token })).data.list[0];
+    assert.equal(studentNote.type, "event_live");
+    assert.match(studentNote.title, /Open Mic is happening now/);
+    assert.equal((await adminNotes()).find((n) => n.id === ask[0].id).read, true, "the request is answered");
+
+    const stopped = await setLive(false);
+    assert.equal(stopped.data.liveApproved, false);
+
+    // Too long after the start, it cannot be shown as happening.
+    await Event.updateOne({ _id: event.id }, { $set: { eventDate: new Date(Date.now() - 4 * 3600000) } });
+    assert.equal((await setLive(true)).status, 400);
+    await Event.deleteOne({ _id: event.id });
+  });
+
   it("link previews show an event's or club's title and picture", async () => {
     const owner = await User.findOne();
     const club = await Club.create({ name: "Preview Club", nameLower: "preview club", description: "We <test> previews." });

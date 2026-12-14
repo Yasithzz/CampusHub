@@ -75,6 +75,15 @@ export const fieldDto = (f) => ({
   options: f.options ?? [],
 });
 
+// Events have no end time: one counts as happening for this many hours after it starts.
+export const LIVE_HOURS = 3;
+
+/** True from the event's start until LIVE_HOURS later, unless it was cancelled. */
+export const inLiveWindow = (event, now = Date.now()) => {
+  const start = new Date(event.eventDate).getTime();
+  return !event.cancelled && start <= now && now < start + LIVE_HOURS * 3600000;
+};
+
 export const eventDto = (event) => ({
   id: String(event._id),
   title: event.title,
@@ -90,6 +99,7 @@ export const eventDto = (event) => ({
   cancelReason: event.cancelReason || "",
   postponedFrom: event.postponedFrom ? iso(event.postponedFrom) : null,
   postponeReason: event.postponeReason || "",
+  liveApproved: Boolean(event.liveApprovedAt),
   imageId: idOrNull(event.image),
   featured: Boolean(event.featured),
   fields: (event.fields ?? []).map(fieldDto),

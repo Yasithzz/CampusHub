@@ -4,7 +4,7 @@ import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
 import { useNow } from "../useNow";
-import { canManageClub, formatDate, formatShort, formatTime, isLive, isPast, startedAgo } from "../utils";
+import { canManageClub, formatDate, formatShort, formatTime, isLive, isOnNow, isPast, startedAgo } from "../utils";
 import Gallery from "../components/Gallery";
 import Notice from "../components/Notice";
 import StudentIdInput from "../components/StudentIdInput";
@@ -95,6 +95,9 @@ export default function EventDetail() {
 
   const { event, club, registered } = data;
   const live = isLive(event);
+  const onNow = isOnNow(event);
+  // Only the club's own admins approve showing it as "Happening now".
+  const runsClub = Boolean(user && (club.adminIds ?? []).includes(user.id));
   const past = isPast(event.eventDate);
   const left = Math.max(event.capacity - event.registeredCount, 0);
   const photos = club.gallery.filter((p) => p.eventId === event.id);
@@ -134,6 +137,40 @@ export default function EventDetail() {
         from {event.clubName}.
       </p>
     );
+  } else if (onNow && runsClub) {
+    box = live ? (
+      <>
+        <p className="box-note live-note">
+          <span className="live-dot" aria-hidden="true" />
+          <span>
+            <strong>Students see this as Happening now.</strong> It {startedAgo(event.eventDate)}.
+          </span>
+        </p>
+        <button
+          type="button"
+          className="btn btn-ghost btn-block"
+          disabled={busy}
+          onClick={() => act(() => api.put(`/events/${event.id}/live`, { live: false }), "It no longer shows as happening now.")}
+        >
+          Stop showing as happening now
+        </button>
+      </>
+    ) : (
+      <>
+        <p className="box-note live-request">
+          <strong>Your event has started</strong> ({startedAgo(event.eventDate)}). Approve it to show students it's
+          happening now. Everyone registered is told.
+        </p>
+        <button
+          type="button"
+          className="btn btn-live btn-block"
+          disabled={busy}
+          onClick={() => act(() => api.put(`/events/${event.id}/live`, { live: true }), "Students now see it as happening now.")}
+        >
+          <span className="live-dot" aria-hidden="true" /> Approve: show as happening now
+        </button>
+      </>
+    );
   } else if (live) {
     box = (
       <p className="box-note live-note">
@@ -144,6 +181,8 @@ export default function EventDetail() {
         </span>
       </p>
     );
+  } else if (onNow) {
+    box = <p className="box-note">This event has started{registered ? ". You're registered" : ""}.</p>;
   } else if (past) {
     box = <p className="box-note">This event has finished.</p>;
   } else if (!user) {

@@ -223,4 +223,6 @@ export const clubAdminSchema = z.object({ userId: objectId });
 
 export const featureSchema = z.object({ featured: z.boolean() });
 
+export const liveSchema = z.object({ live: z.boolean() });
+
 export const rankingPeriodSchema = z.enum(["month", "all"]).catch("month");
