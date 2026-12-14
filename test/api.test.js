@@ -362,10 +362,27 @@ describe("CampusHub API", () => {
     const kasun = users.data.find((u) => u.email === "kasun@test.lk");
     const root = users.data.find((u) => u.email === "root@test.lk");
 
-    const direct = await call("PUT", `/api/admin/users/${kasun.id}/role`, { token: ctx.root, body: { role: "CLUB_ADMIN" } });
-    assert.equal(direct.status, 400, "club admins are made by adding them to a club");
-    assert.match(direct.data.message, /add them to a club/);
+    const setRole = (body) => call("PUT", `/api/admin/users/${kasun.id}/role`, { token: ctx.root, body });
+    const noClubs = await setRole({ role: "CLUB_ADMIN" });
+    assert.equal(noClubs.status, 400, "a club admin must be given clubs");
+    assert.match(noClubs.data.message, /Choose at least one club/);
+    assert.equal((await setRole({ role: "CLUB_ADMIN", clubIds: ["000000000000000000000000"] })).status, 404);
     assert.deepEqual(users.data.find((u) => u.email === "admin1@test.lk").adminOf, [{ id: ctx.club.id, name: "Chess Club" }]);
+
+    // Choosing Club admin together with the club makes them that club's admin.
+    const made = await setRole({ role: "CLUB_ADMIN", clubIds: [ctx.club.id] });
+    assert.equal(made.status, 200);
+    assert.equal(made.data.role, "CLUB_ADMIN");
+    let after = (await call("GET", "/api/admin/users", { token: ctx.root })).data;
+    assert.deepEqual(after.find((u) => u.id === kasun.id).adminOf, [{ id: ctx.club.id, name: "Chess Club" }]);
+    const managed = await call("GET", "/api/me/managed/clubs", { token: ctx.kasun.token });
+    assert.deepEqual(managed.data.map((c) => c.id), [ctx.club.id]);
+
+    // Back to student: no longer an admin of any club.
+    assert.equal((await setRole({ role: "STUDENT" })).status, 200);
+    after = (await call("GET", "/api/admin/users", { token: ctx.root })).data;
+    assert.deepEqual(after.find((u) => u.id === kasun.id).adminOf, []);
+    assert.equal((await call("DELETE", `/api/clubs/${ctx.club.id}/join`, { token: ctx.kasun.token })).status, 204);
 
     assert.equal((await call("PUT", `/api/admin/users/${root.id}/role`, { token: ctx.root, body: { role: "STUDENT" } })).status, 400);
     assert.equal((await call("PUT", `/api/admin/users/${kasun.id}/role`, { token: ctx.root, body: { role: "KING" } })).status, 400);

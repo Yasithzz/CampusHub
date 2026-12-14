@@ -1,9 +1,9 @@
-import { useCallback, useState } from "react";
+import { Fragment, useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
-import { initials, roleLabel } from "../utils";
+import { initials, namesList, roleLabel } from "../utils";
 import Notice from "../components/Notice";
 
 const ROLES = ["STUDENT", "CLUB_ADMIN", "SUPER_ADMIN"];
@@ -18,6 +18,10 @@ export default function AdminUsers() {
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
+  // The user whose clubs are being chosen, and the clubs ticked so far.
+  const [picking, setPicking] = useState(null);
+  const [picked, setPicked] = useState([]);
+  const [clubQuery, setClubQuery] = useState("");
   const error = actionError || loadError;
 
   const act = async (action, message) => {
@@ -26,13 +30,44 @@ export default function AdminUsers() {
       setActionError("");
       setNotice(message);
       reload();
+      return true;
     } catch (e) {
       setNotice("");
       setActionError(e.message);
+      return false;
     }
   };
 
+  const openPicker = (target) => {
+    setPicking(target.id);
+    setPicked(target.adminOf.map((c) => c.id));
+    setClubQuery("");
+  };
+
+  const closePicker = () => setPicking(null);
+
+  const togglePicked = (id) => setPicked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+
+  const saveClubs = (target) => {
+    if (picked.length === 0) {
+      setNotice("");
+      setActionError(`Choose at least one club for ${target.name}.`);
+      return;
+    }
+    if (target.role === "SUPER_ADMIN" && !window.confirm(`Make ${target.name} a club admin? They will only manage the clubs you chose.`)) {
+      return;
+    }
+    act(
+      () => api.put(`/admin/users/${target.id}/role`, { role: "CLUB_ADMIN", clubIds: picked }),
+      `${target.name} is now a club admin of ${namesList((clubs ?? []).filter((c) => picked.includes(c.id)))}.`
+    ).then((ok) => ok && closePicker());
+  };
+
   const changeRole = (target, role) => {
+    if (role === "CLUB_ADMIN") {
+      openPicker(target);
+      return;
+    }
     const clubNames = target.adminOf.map((c) => c.name).join(", ");
     const question =
       role === "SUPER_ADMIN"
@@ -43,9 +78,6 @@ export default function AdminUsers() {
     if (question && !window.confirm(question)) return;
     act(() => api.put(`/admin/users/${target.id}/role`, { role }), `${target.name} is now a ${roleLabel(role).toLowerCase()}.`);
   };
-
-  const addToClub = (target, club) =>
-    act(() => api.post(`/clubs/${club.id}/admins`, { userId: target.id }), `${target.name} is now an admin of ${club.name}.`);
 
   const removeFromClub = (target, club) =>
     window.confirm(`Remove ${target.name} as an admin of ${club.name}?`) &&
@@ -64,7 +96,8 @@ export default function AdminUsers() {
       <header className="page-head">
         <h1>Users</h1>
         <p className="lead">
-          Find people by name, email or student ID. Make a student a club admin by adding them to a club.
+          Find people by name, email or student ID. To make a student a club admin, choose Club admin and pick the
+          clubs they will run.
         </p>
       </header>
       <Notice>{error}</Notice>
@@ -125,7 +158,8 @@ export default function AdminUsers() {
                 </thead>
                 <tbody>
                   {shown.map((u) => (
-                    <tr key={u.id}>
+                    <Fragment key={u.id}>
+                    <tr className={picking === u.id ? "row-open" : undefined}>
                       <td>
                         <span className="user-cell">
                           <span className="user-avatar" aria-hidden="true">
@@ -141,13 +175,12 @@ export default function AdminUsers() {
                         <select
                           aria-label={`Role for ${u.name}`}
                           className="role-select"
-                          title="To make someone a club admin, add them to a club"
-                          value={u.role}
+                          value={picking === u.id ? "CLUB_ADMIN" : u.role}
                           disabled={u.id === me.id}
                           onChange={(e) => changeRole(u, e.target.value)}
                         >
                           {ROLES.map((r) => (
-                            <option key={r} value={r} disabled={r === "CLUB_ADMIN"}>
+                            <option key={r} value={r}>
                               {roleLabel(r)}
                             </option>
                           ))}
@@ -170,30 +203,32 @@ export default function AdminUsers() {
                                 </button>
                               </span>
                             ))}
-                            {clubs?.some((c) => !u.adminOf.some((a) => a.id === c.id)) && (
-                              <select
-                                className="add-club"
-                                aria-label={`Make ${u.name} an admin of a club`}
-                                value=""
-                                onChange={(e) => {
-                                  const club = clubs.find((c) => c.id === e.target.value);
-                                  if (club) addToClub(u, club);
-                                }}
-                              >
-                                <option value="">+ Add to club…</option>
-                                {clubs
-                                  .filter((c) => !u.adminOf.some((a) => a.id === c.id))
-                                  .map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                      {c.name}
-                                    </option>
-                                  ))}
-                              </select>
+                            {clubs?.length > 0 && picking !== u.id && (
+                              <button type="button" className="link-btn" onClick={() => openPicker(u)}>
+                                {u.adminOf.length ? "Change clubs" : "+ Choose clubs"}
+                              </button>
                             )}
                           </div>
                         )}
                       </td>
                     </tr>
+                    {picking === u.id && (
+                      <tr className="pick-row">
+                        <td colSpan={5}>
+                          <ClubPicker
+                            user={u}
+                            clubs={clubs ?? []}
+                            picked={picked}
+                            query={clubQuery}
+                            onQuery={setClubQuery}
+                            onToggle={togglePicked}
+                            onSave={() => saveClubs(u)}
+                            onCancel={closePicker}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -202,5 +237,54 @@ export default function AdminUsers() {
         </>
       )}
     </>
+  );
+}
+
+function ClubPicker({ user, clubs, picked, query, onQuery, onToggle, onSave, onCancel }) {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = clubs.filter((c) => words.every((w) => c.name.toLowerCase().includes(w)));
+  return (
+    <div className="club-picker" role="group" aria-label={`Clubs ${user.name} will run`}>
+      <div className="club-picker-head">
+        <strong>Which clubs will {user.name} run?</strong>
+        <span className="muted">They can manage only the clubs you tick here.</span>
+      </div>
+      {clubs.length === 0 ? (
+        <p className="muted">
+          There are no clubs yet. <Link to="/manage">Create a club</Link> first.
+        </p>
+      ) : (
+        <>
+          {clubs.length > 6 && (
+            <input
+              type="search"
+              className="club-picker-search"
+              value={query}
+              onChange={(e) => onQuery(e.target.value)}
+              placeholder="Find a club"
+              aria-label="Find a club"
+            />
+          )}
+          <div className="club-picker-list">
+            {shown.map((c) => (
+              <label key={c.id} className={picked.includes(c.id) ? "pick on" : "pick"}>
+                <input type="checkbox" checked={picked.includes(c.id)} onChange={() => onToggle(c.id)} />
+                {c.name}
+              </label>
+            ))}
+            {shown.length === 0 && <span className="muted">No clubs match “{query}”.</span>}
+          </div>
+        </>
+      )}
+      <div className="club-picker-actions">
+        <button type="button" className="btn btn-primary btn-small" onClick={onSave} disabled={picked.length === 0}>
+          {user.role === "CLUB_ADMIN" ? "Save clubs" : "Make club admin"}
+          {picked.length > 0 && ` (${picked.length})`}
+        </button>
+        <button type="button" className="btn btn-ghost btn-small" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 }

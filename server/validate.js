@@ -26,6 +26,7 @@ const LABELS = {
   eventId: "Event",
   caption: "Caption",
   role: "Role",
+  clubIds: "Clubs",
   fields: "Questions",
   label: "Question",
   type: "Answer type",
@@ -183,13 +184,21 @@ export const answersSchema = z.object({
 });
 
 // Club admins are made by adding someone to a club, not by picking the role.
-export const roleSchema = z.object({
-  role: z
-    .string()
-    .refine((role) => role === "STUDENT" || role === "SUPER_ADMIN", {
-      message: "Choose Student or Super admin. To make someone a club admin, add them to a club",
-    }),
-});
+export const roleSchema = z
+  .object({
+    role: z
+      .string()
+      .refine((role) => ["STUDENT", "CLUB_ADMIN", "SUPER_ADMIN"].includes(role), {
+        message: "Choose Student, Club admin or Super admin",
+      }),
+    // The clubs a club admin runs. Required, and only used, for CLUB_ADMIN.
+    clubIds: z.array(objectId).max(100).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.role === "CLUB_ADMIN" && !value.clubIds?.length) {
+      ctx.addIssue({ code: "custom", path: ["clubIds"], message: "Choose at least one club for this club admin" });
+    }
+  });
 
 export const clubAdminSchema = z.object({ userId: objectId });
 

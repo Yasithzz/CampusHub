@@ -45,7 +45,7 @@ npm run dev               # API on http://localhost:8080, web app on http://loca
 
 Open http://localhost:5173.
 
-`npm run seed` needs `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`; there are no default credentials. Everyone else signs up in the app as a student. The super admin creates clubs on the **Manage** page and makes students club admins from the club's **Admins** tab or the **Users** page.
+`npm run seed` needs `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`; there are no default credentials. Everyone else signs up in the app as a student. The super admin creates clubs on the **Manage** page and makes students club admins on the **Users** page (choose *Club admin*, then tick their clubs) or from the club's **Admins** tab.
 
 Other commands: `npm run lint`, `npm run build`, `npm test`.
 
@@ -135,7 +135,7 @@ Every `git push` to `main` redeploys automatically.
 | POST | `/api/images` | club admin | Upload a JPG, PNG or WebP image (raw bytes, 3 MB max) |
 | GET | `/api/images/:id` | public | Get an image |
 | GET | `/api/admin/users` | super admin | List users, with the clubs each one runs |
-| PUT | `/api/admin/users/:id/role` | super admin | Make someone a student or a super admin |
+| PUT | `/api/admin/users/:id/role` | super admin | Change a role; `CLUB_ADMIN` needs `clubIds`, the clubs they will run |
 
 Send the token as `Authorization: Bearer <token>`.
 
