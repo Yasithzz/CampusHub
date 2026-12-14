@@ -2,12 +2,13 @@ import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useLoad } from "../useLoad";
-import { namesList } from "../utils";
+import { isPhotoClub, namesList } from "../utils";
 import Avatar from "../components/Avatar";
 import Notice from "../components/Notice";
 import ClubForm from "./manage/ClubForm";
 import ManageEvents from "./manage/ManageEvents";
 import GalleryManager from "./manage/GalleryManager";
+import AlbumsManager from "./manage/AlbumsManager";
 import ClubAdmins from "./manage/ClubAdmins";
 import ClubMembers from "./manage/ClubMembers";
 import { useAuth } from "../auth-context";
@@ -29,10 +30,16 @@ const SUPER_ADMIN_TABS = [
   ["events", "Events"],
 ];
 
+// Photo & media clubs post albums instead of running events and keeping a gallery.
+const forClub = (tabs, club) =>
+  isPhotoClub(club)
+    ? tabs.filter(([key]) => key !== "gallery").map(([key, label]) => (key === "events" ? ["albums", "Albums"] : [key, label]))
+    : tabs;
+
 export default function Manage() {
   const { user } = useAuth();
   const isSuper = user.role === "SUPER_ADMIN";
-  const tabs = isSuper ? SUPER_ADMIN_TABS : CLUB_ADMIN_TABS;
+  const allTabs = isSuper ? SUPER_ADMIN_TABS : CLUB_ADMIN_TABS;
   const [params, setParams] = useSearchParams();
   const loadClubs = useCallback(() => api.get("/me/managed/clubs"), []);
   const { data: clubs, error: clubsError, reload: reloadClubs } = useLoad(loadClubs);
@@ -42,6 +49,7 @@ export default function Manage() {
   const creating = isSuper && params.get("new") === "1";
   // Super admins start from the list of every club; club admins go straight to their (first) club.
   const club = clubs?.find((c) => c.id === wanted) ?? (isSuper ? null : clubs?.[0] ?? null);
+  const tabs = forClub(allTabs, club);
   const tab = tabs.some(([key]) => key === params.get("tab")) ? params.get("tab") : tabs[0][0];
 
   const notify = useCallback((text, type = "success") => setNotice({ text, type }), []);
@@ -80,7 +88,9 @@ export default function Manage() {
           <p className="lead">
             {isSuper
               ? "Create and close clubs, choose who runs each one, and keep an eye on their members and events."
-              : "Add events, decide what to ask students, look after your members, and keep your club page and gallery up to date."}
+              : isPhotoClub(club)
+                ? "Post photo albums, look after your members, and keep your club page up to date."
+                : "Add events, decide what to ask students, look after your members, and keep your club page and gallery up to date."}
           </p>
         </div>
         {isSuper && !creating && (
@@ -154,7 +164,7 @@ export default function Manage() {
                 role="tab"
                 aria-selected={tab === key}
                 className={tab === key ? "tab active" : "tab"}
-                onClick={() => go({ tab: key, club: club.id })}
+                onClick={() => go({ tab: key, club: club.id, album: null })}
               >
                 {label}
                 {key === "members" && club.requestCount > 0 && (
@@ -166,6 +176,16 @@ export default function Manage() {
             ))}
           </div>
 
+          {tab === "albums" && (
+            <AlbumsManager
+              key={club.id}
+              club={club}
+              notify={notify}
+              oversee={isSuper}
+              openId={params.get("album")}
+              onOpen={(albumId) => go({ album: albumId })}
+            />
+          )}
           {tab === "events" && <ManageEvents key={club.id} club={club} notify={notify} oversee={isSuper} />}
           {tab === "profile" && (
             <>
@@ -222,6 +242,7 @@ function ClubsOverview({ clubs, onOpen }) {
                   <span className="user-cell">
                     <Avatar name={c.name} imageId={c.logoImageId} className="club-avatar club-avatar-sm" />
                     {c.name}
+                    {isPhotoClub(c) && <span className="tag tag-photo">Photo &amp; media</span>}
                   </span>
                 </td>
                 <td>
@@ -267,7 +288,7 @@ function CloseClub({ club, onClose }) {
     <section className="panel danger-zone">
       <h2 className="panel-title">Close this club</h2>
       <p className="muted">
-        This deletes {club.name} for good: its page, events, registrations and gallery. Its admins and members are told.
+        This deletes {club.name} for good: its page, events, registrations, gallery and albums. Its admins and members are told.
         Admins who run no other club become students again.
       </p>
       <form onSubmit={submit}>

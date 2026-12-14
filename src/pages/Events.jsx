@@ -127,7 +127,7 @@ export default function Events() {
         </div>
         <div className="page-banner-inner">
           <span className="kicker kicker-light">
-            <Icon name="calendar" size={14} /> Events
+            <Icon name="calendar" size={14} /> Workshops &amp; Events
           </span>
           <h1>What's happening on campus</h1>
           <p className="lead">Talks, workshops, hackathons and get-togethers run by student clubs.</p>

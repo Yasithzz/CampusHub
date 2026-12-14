@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import Album from "../models/Album.js";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
 import Notification from "../models/Notification.js";
@@ -33,6 +34,13 @@ async function findEventOr404(id) {
   const event = await Event.findById(id);
   if (!event) throw new HttpError(404, "Event not found");
   return event;
+}
+
+/** Photo & media clubs share albums instead of running events. */
+function assertRunsEvents(club) {
+  if (club.kind === "photos") {
+    throw new HttpError(400, "Photo & media clubs share albums instead of running events");
+  }
 }
 
 const withClub = (id) => Event.findById(id).populate("club", "name").lean();
@@ -124,6 +132,7 @@ router.post(
     const { clubId, imageId, fields, registrationDeadline, ...data } = parse(eventSchema, req.body);
     const club = await findClubOr404(clubId);
     assertRunsClub(req.user, club);
+    assertRunsEvents(club);
     if (data.eventDate.getTime() <= Date.now()) throw new HttpError(400, "The event date must be in the future");
     if (registrationDeadline && registrationDeadline.getTime() <= Date.now()) {
       throw new HttpError(400, "The registration closing time has already passed. Choose a later time, or leave it empty");
@@ -160,6 +169,7 @@ router.put(
     const { clubId, imageId, fields, registrationDeadline, endDate, ...data } = parse(eventSchema, req.body);
     const targetClub = await findClubOr404(clubId);
     assertRunsClub(req.user, targetClub);
+    if (String(targetClub._id) !== String(event.club)) assertRunsEvents(targetClub);
 
     const registered = event.capacity - event.seatsLeft;
     if (data.capacity < registered) {
@@ -404,6 +414,8 @@ router.delete(
       { $unset: { "gallery.$[photo].event": "" } },
       { arrayFilters: [{ "photo.event": event._id }] }
     );
+    // Albums that mentioned it keep their photos too.
+    await Album.updateMany({ event: event._id }, { $unset: { event: "" } });
     res.status(204).end();
   })
 );

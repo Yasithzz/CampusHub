@@ -13,6 +13,7 @@ import Manage from "./pages/Manage";
 import AdminUsers from "./pages/AdminUsers";
 import EventDetail from "./pages/EventDetail";
 import ClubDetail from "./pages/ClubDetail";
+import AlbumDetail from "./pages/AlbumDetail";
 import EventRegistrations from "./pages/EventRegistrations";
 import Settings from "./pages/Settings";
 import Rankings from "./pages/Rankings";
@@ -38,6 +39,7 @@ export default function App() {
           <Route path="/clubs" element={<Clubs />} />
           <Route path="/clubs/rankings" element={<Rankings />} />
           <Route path="/clubs/:id" element={<ClubDetail />} />
+          <Route path="/albums/:id" element={<AlbumDetail />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route

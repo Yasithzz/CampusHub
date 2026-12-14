@@ -1147,6 +1147,94 @@ describe("CampusHub API", () => {
     await Club.deleteOne({ _id: club._id });
   });
 
+  it("photo & media clubs post albums instead of running events", async () => {
+    const cover = (await uploadImage(ctx.root)).data.id;
+    const body = { ...ctx.clubBody, name: "Lens Club", coverImageId: cover, kind: "photos" };
+    const club = (await call("POST", "/api/clubs", { token: ctx.root, body })).data;
+    assert.equal(club.kind, "photos");
+    const nimalId = (await call("GET", "/api/me", { token: ctx.nimal.token })).data.id;
+    await call("POST", `/api/clubs/${club.id}/admins`, { token: ctx.root, body: { userId: nimalId } });
+    await joinClub(ctx.kasun.token, club.id, ctx.nimal.token);
+
+    // No events for photo clubs.
+    const image = (await uploadImage(ctx.nimal.token)).data.id;
+    const eventBody = { title: "Photo Walk", eventDate: futureDate(3), venue: "Lake", capacity: 5, imageId: image, clubId: club.id };
+    const noEvent = await call("POST", "/api/events", { token: ctx.nimal.token, body: eventBody });
+    assert.equal(noEvent.status, 400);
+    assert.match(noEvent.data.message, /albums instead of running events/);
+
+    // An album can mention another club's event.
+    const otherImage = (await uploadImage(ctx.admin1)).data.id;
+    const otherBody = { title: "Album Night", eventDate: futureDate(2), venue: "Hall", capacity: 10, imageId: otherImage, clubId: ctx.club.id };
+    const event = (await call("POST", "/api/events", { token: ctx.admin1, body: otherBody })).data;
+    const photos = [];
+    for (let i = 0; i < 3; i += 1) photos.push({ imageId: (await uploadImage(ctx.nimal.token)).data.id, caption: `Shot ${i}` });
+    const albumBody = { clubId: club.id, title: "Album Night shots", eventId: event.id, photos };
+    assert.equal((await call("POST", "/api/albums", { token: ctx.kasun.token, body: albumBody })).status, 403, "members cannot post");
+    assert.equal((await call("POST", "/api/albums", { token: ctx.root, body: albumBody })).status, 403, "only the club's admins post");
+    const posted = await call("POST", "/api/albums", { token: ctx.nimal.token, body: albumBody });
+    assert.equal(posted.status, 201);
+    const album = posted.data;
+    assert.equal(album.photoCount, 3);
+    assert.equal(album.event.title, "Album Night");
+    assert.equal(album.coverImageId, photos[0].imageId);
+    const told = (await call("GET", "/api/me/notifications", { token: ctx.kasun.token })).data.list[0];
+    assert.equal(told.type, "new_album");
+    assert.equal(told.link, `/albums/${album.id}`);
+
+    // Events clubs keep their gallery instead.
+    const eventsClubAlbum = { ...albumBody, clubId: ctx.club.id, photos: [{ imageId: otherImage }] };
+    assert.equal((await call("POST", "/api/albums", { token: ctx.admin1, body: eventsClubAlbum })).status, 400);
+
+    // Listed for the club and for the event; the club page counts them.
+    assert.equal((await call("GET", `/api/albums?clubId=${club.id}`)).data.length, 1);
+    assert.equal((await call("GET", `/api/albums?eventId=${event.id}`)).data[0].id, album.id);
+    assert.equal((await call("GET", `/api/clubs/${club.id}`)).data.albumCount, 1);
+
+    // Edit: cover, more photos, remove one.
+    const third = album.photos[2];
+    const edited = await call("PUT", `/api/albums/${album.id}`, {
+      token: ctx.nimal.token,
+      body: { title: "Album Night", description: "Best of the night", eventId: event.id, coverPhotoId: third.id },
+    });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.data.coverImageId, third.imageId);
+    const more = (await uploadImage(ctx.nimal.token)).data.id;
+    const added = await call("POST", `/api/albums/${album.id}/photos`, { token: ctx.nimal.token, body: { photos: [{ imageId: more }] } });
+    assert.equal(added.data.photoCount, 4);
+    const removed = await call("DELETE", `/api/albums/${album.id}/photos/${third.id}`, { token: ctx.nimal.token });
+    assert.equal(removed.data.photoCount, 3);
+    assert.equal(removed.data.coverImageId, photos[0].imageId, "the cover falls back to the first photo");
+    assert.equal((await fetch(`${base}/api/images/${third.imageId}`)).status, 404);
+
+    // Album link previews.
+    const preview = await (await fetch(`${base}/api?share=albums&id=${album.id}`)).text();
+    assert.match(preview, /og:title" content="Album Night"/);
+    assert.match(preview, /og:description" content="3 photos · Lens Club\. Best of the night"/);
+
+    // Album photos count in the rankings.
+    const rankings = (await call("GET", "/api/clubs/rankings")).data.list;
+    assert.equal(rankings.find((r) => r.club.id === club.id).photos, 3);
+
+    // Deleting the event keeps the album, without the mention.
+    assert.equal((await call("DELETE", `/api/events/${event.id}`, { token: ctx.admin1 })).status, 204);
+    assert.equal((await call("GET", `/api/albums/${album.id}`)).data.event, null);
+
+    // An events club with upcoming events cannot switch to photos.
+    const switchBody = { ...ctx.clubBody, coverImageId: undefined, name: "Lens Club", kind: "events" };
+    assert.equal((await call("PUT", `/api/clubs/${club.id}`, { token: ctx.nimal.token, body: switchBody })).data.kind, "events");
+    const walk = await call("POST", "/api/events", { token: ctx.nimal.token, body: eventBody });
+    assert.equal(walk.status, 201);
+    const back = await call("PUT", `/api/clubs/${club.id}`, { token: ctx.nimal.token, body: { ...switchBody, kind: "photos" } });
+    assert.equal(back.status, 400);
+    assert.match(back.data.message, /upcoming events/);
+
+    // Closing the club removes its albums and their photos.
+    assert.equal((await call("DELETE", `/api/clubs/${club.id}`, { token: ctx.root })).status, 204);
+    assert.equal((await call("GET", `/api/albums/${album.id}`)).status, 404);
+    assert.equal((await fetch(`${base}/api/images/${photos[0].imageId}`)).status, 404);
+  });
+
   it("unknown API routes return JSON 404", async () => {
     const res = await call("GET", "/api/nope");
     assert.equal(res.status, 404);

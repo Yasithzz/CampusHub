@@ -1,4 +1,5 @@
 import { Router } from "express";
+import Album from "../models/Album.js";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
 import { asyncHandler } from "../errors.js";
@@ -117,6 +118,23 @@ router.get(
       description: clip(club.description || `Join ${club.name} on CampusHub.`, 200),
       imageId: club.coverImage ?? club.logo,
       path: `/clubs/${club.id}`,
+    });
+  })
+);
+
+router.get(
+  "/albums/:id",
+  asyncHandler(async (req, res) => {
+    const album = isObjectId(req.params.id) ? await Album.findById(req.params.id).populate("club", "name") : null;
+    if (!album) return sendPage(req, res, { ...fallback, path: req.originalUrl.replace(/^\/api\/share/, "") });
+    const cover = album.photos.find((p) => String(p._id) === String(album.cover)) ?? album.photos[0];
+    const count = `${album.photos.length} photo${album.photos.length === 1 ? "" : "s"}`;
+    const facts = [count, album.club?.name].filter(Boolean).join(" · ");
+    return sendPage(req, res, {
+      title: album.title,
+      description: clip(`${facts}. ${album.description || "See the album on CampusHub."}`, 200),
+      imageId: cover?.image,
+      path: `/albums/${album.id}`,
     });
   })
 );

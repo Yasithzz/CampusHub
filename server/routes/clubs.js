@@ -1,4 +1,5 @@
 import { Router } from "express";
+import Album from "../models/Album.js";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
 import Registration from "../models/Registration.js";
@@ -38,6 +39,7 @@ async function clubDetail(id, user) {
   const titles = new Map(events.map((e) => [String(e._id), e.title]));
   return {
     ...clubDto(club, user),
+    albumCount: await Album.countDocuments({ club: club._id }),
     gallery: [...gallery].reverse().map((g) => galleryItemDto(g, titles)),
   };
 }
@@ -74,7 +76,7 @@ router.get(
     const period = rankingPeriodSchema.parse(req.query.period);
     const [since, until] = period === "month" ? monthBounds() : [null, null];
 
-    const [clubs, eventCounts, registrationCounts] = await Promise.all([
+    const [clubs, eventCounts, registrationCounts, albumPhotoCounts] = await Promise.all([
       Club.find({}, { name: 1, coverImage: 1, logo: 1, members: 1, "gallery.createdAt": 1 }).lean(),
       Event.aggregate([
         { $match: { cancelled: { $ne: true }, ...(since ? { eventDate: { $gte: since, $lt: until } } : {}) } },
@@ -87,10 +89,16 @@ router.get(
         { $unwind: "$event" },
         { $group: { _id: "$event.club", n: { $sum: "$n" } } },
       ]),
+      Album.aggregate([
+        { $unwind: "$photos" },
+        ...(since ? [{ $match: { "photos.createdAt": { $gte: since, $lt: until } } }] : []),
+        { $group: { _id: "$club", n: { $sum: 1 } } },
+      ]),
     ]);
     const countOf = (rows) => new Map(rows.map((r) => [String(r._id), r.n]));
     const events = countOf(eventCounts);
     const registrations = countOf(registrationCounts);
+    const albumPhotos = countOf(albumPhotoCounts);
 
     const list = clubs
       .map((club) => {
@@ -104,7 +112,9 @@ router.get(
           },
           events: events.get(id) ?? 0,
           registrations: registrations.get(id) ?? 0,
-          photos: (club.gallery ?? []).filter((g) => !since || (g.createdAt >= since && g.createdAt < until)).length,
+          photos:
+            (club.gallery ?? []).filter((g) => !since || (g.createdAt >= since && g.createdAt < until)).length +
+            (albumPhotos.get(id) ?? 0),
           members: club.members.length,
         };
         row.points =
@@ -137,7 +147,7 @@ router.post(
   "/",
   requireRole("SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
-    const { name, description, contactEmail, coverImageId, logoImageId } = parse(clubSchema, req.body);
+    const { name, description, contactEmail, coverImageId, logoImageId, kind } = parse(clubSchema, req.body);
     const nameLower = name.toLowerCase();
     await assertNameFree(nameLower);
     await assertImage(coverImageId);
@@ -149,6 +159,7 @@ router.post(
       contactEmail,
       coverImage: coverImageId,
       logo: logoImageId || undefined,
+      kind,
       admins: [],
       members: [],
     });
@@ -162,13 +173,19 @@ router.put(
   asyncHandler(async (req, res) => {
     const club = await findClubOr404(req.params.id);
     assertCanManage(req.user, club);
-    const { name, description, contactEmail, coverImageId, logoImageId } = parse(clubUpdateSchema, req.body);
+    const { name, description, contactEmail, coverImageId, logoImageId, kind } = parse(clubUpdateSchema, req.body);
     const nameLower = name.toLowerCase();
     await assertNameFree(nameLower, club._id);
+    if (kind === "photos" && club.kind !== "photos") {
+      const upcoming = await Event.exists({ club: club._id, cancelled: { $ne: true }, eventDate: { $gt: new Date() } });
+      if (upcoming) {
+        throw new HttpError(400, "This club has upcoming events. Cancel or finish them before making it a photo & media club");
+      }
+    }
 
     const oldCover = club.coverImage;
     const oldLogo = club.logo;
-    const changes = { name, nameLower, description, contactEmail };
+    const changes = { name, nameLower, description, contactEmail, ...(kind ? { kind } : {}) };
     const update = { $set: changes };
     if (coverImageId && String(coverImageId) !== String(oldCover)) {
       await assertImage(coverImageId);
@@ -292,17 +309,27 @@ router.delete(
     const events = await Event.find({ club: club._id }, { image: 1 }).lean();
     const eventIds = events.map((e) => e._id);
     const people = [...club.admins, ...club.members];
+    const albums = await Album.find({ club: club._id }, { "photos.image": 1 }).lean();
 
     await Registration.deleteMany({ event: { $in: eventIds } });
     await Event.deleteMany({ club: club._id });
+    await Album.deleteMany({ club: club._id });
+    // Other clubs' albums that mentioned these events keep their photos.
+    if (eventIds.length) await Album.updateMany({ event: { $in: eventIds } }, { $unset: { event: "" } });
     await club.deleteOne();
-    await deleteImages([club.coverImage, club.logo, ...club.gallery.map((g) => g.image), ...events.map((e) => e.image)]);
+    await deleteImages([
+      club.coverImage,
+      club.logo,
+      ...club.gallery.map((g) => g.image),
+      ...events.map((e) => e.image),
+      ...albums.flatMap((a) => a.photos.map((p) => p.image)),
+    ]);
     for (const adminId of club.admins) await demoteIfNoClubs(adminId);
 
     await notifySafely(people, {
       type: "club_closed",
       title: `${club.name} was closed`,
-      body: "A super admin removed this club from CampusHub, together with its events.",
+      body: "A super admin removed this club from CampusHub, together with its events and albums.",
       link: "/clubs",
     });
     res.status(204).end();

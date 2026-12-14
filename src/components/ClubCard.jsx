@@ -10,6 +10,11 @@ export default function ClubCard({ club, children }) {
     <article className="club">
       <Link to={link} className="club-cover" tabIndex={-1} aria-hidden="true">
         {club.coverImageId ? <img src={imageUrl(club.coverImageId)} alt="" loading="lazy" /> : <span>{initials(club.name)}</span>}
+        {club.kind === "photos" && (
+          <span className="tag tag-photo club-kind-tag">
+            <Icon name="camera" size={13} /> Photo &amp; media
+          </span>
+        )}
         {club.member && (
           <span className="tag tag-going club-tag">
             <Icon name="check" size={13} /> Member

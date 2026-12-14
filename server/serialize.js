@@ -37,6 +37,7 @@ export const clubDto = (club, currentUser) => ({
   id: String(club._id),
   name: club.name,
   description: club.description || "",
+  kind: club.kind === "photos" ? "photos" : "events",
   contactEmail: club.contactEmail || "",
   coverImageId: idOrNull(club.coverImage),
   logoImageId: idOrNull(club.logo),
@@ -117,4 +118,33 @@ export const galleryItemDto = (item, eventTitles = new Map()) => ({
   eventId: idOrNull(item.event),
   eventTitle: item.event ? eventTitles.get(String(item.event)) ?? "" : "",
   createdAt: iso(item.createdAt ?? Date.now()),
+});
+
+/** An album as a card: its cover, how many photos, and the event it mentions. */
+export const albumSummaryDto = (album) => {
+  const photos = album.photos ?? [];
+  const cover = photos.find((p) => String(p._id) === String(album.cover)) ?? photos[0];
+  const club = album.club && typeof album.club === "object" && album.club.name ? album.club : null;
+  const event = album.event && typeof album.event === "object" && album.event.title ? album.event : null;
+  return {
+    id: String(album._id),
+    title: album.title,
+    description: album.description || "",
+    clubId: club ? String(club._id) : idOf(album.club),
+    clubName: club?.name ?? "",
+    clubLogoId: club ? idOrNull(club.logo) : null,
+    event: event
+      ? { id: String(event._id), title: event.title, eventDate: iso(event.eventDate), clubName: event.club?.name ?? "" }
+      : null,
+    coverImageId: cover ? String(cover.image) : null,
+    coverPhotoId: cover ? String(cover._id) : null,
+    photoCount: photos.length,
+    createdAt: iso(album.createdAt ?? Date.now()),
+  };
+};
+
+/** An album with all its photos, newest last (in the order they were added). */
+export const albumDto = (album) => ({
+  ...albumSummaryDto(album),
+  photos: (album.photos ?? []).map((p) => ({ id: String(p._id), imageId: String(p.image), caption: p.caption || "" })),
 });

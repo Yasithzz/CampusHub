@@ -51,6 +51,19 @@ const PATHS = {
     </>
   ),
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  camera: (
+    <>
+      <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8Z" />
+      <circle cx="12" cy="12.5" r="3.5" />
+    </>
+  ),
+  images: (
+    <>
+      <rect x="3" y="5" width="15" height="13" rx="2" />
+      <path d="M21 8v11a2 2 0 0 1-2 2H7M3 15l4-4 4 4 2-2 5 5" />
+      <circle cx="13.5" cy="9.5" r="1.3" />
+    </>
+  ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
 };

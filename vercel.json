@@ -23,6 +23,17 @@
       "destination": "/api?share=clubs&id=:id"
     },
     {
+      "source": "/albums/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*([Ww]hats[Aa]pp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|SkypeUriPreview|Pinterest|Viber|Googlebot|bingbot|redditbot|Applebot).*"
+        }
+      ],
+      "destination": "/api?share=albums&id=:id"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api"
     },

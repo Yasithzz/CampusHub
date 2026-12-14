@@ -6,6 +6,7 @@ import { useLoad } from "../useLoad";
 import { useNow } from "../useNow";
 import { canManageClub, endOf, formatDate, formatShort, formatTime, isLive, isOnNow, isPast, startedAgo, timeRange } from "../utils";
 import Gallery from "../components/Gallery";
+import AlbumCard from "../components/AlbumCard";
 import Notice from "../components/Notice";
 import StudentIdInput from "../components/StudentIdInput";
 import ShareButton from "../components/ShareButton";
@@ -66,11 +67,12 @@ export default function EventDetail() {
 
   const loader = useCallback(async () => {
     const event = await api.get(`/events/${id}`);
-    const [club, mine] = await Promise.all([
+    const [club, mine, albums] = await Promise.all([
       api.get(`/clubs/${event.clubId}`),
       user && user.role !== "SUPER_ADMIN" ? api.get("/me/events") : Promise.resolve([]),
+      api.get(`/albums?eventId=${id}`).catch(() => []),
     ]);
-    return { event, club, registered: mine.some((e) => e.id === id) };
+    return { event, club, albums, registered: mine.some((e) => e.id === id) };
   }, [id, user]);
   const { data, error: loadError, reload } = useLoad(loader);
   useNow(); // re-check every half minute whether the event has started
@@ -93,7 +95,7 @@ export default function EventDetail() {
     );
   }
 
-  const { event, club, registered } = data;
+  const { event, club, albums, registered } = data;
   const live = isLive(event);
   const onNow = isOnNow(event);
   // Only the club's own admins approve showing it as "Happening now".
@@ -306,6 +308,17 @@ export default function EventDetail() {
               <section className="section">
                 <h2 className="section-title">Photos from this event</h2>
                 <Gallery photos={photos} showEvent={false} />
+              </section>
+            )}
+
+            {albums.length > 0 && (
+              <section className="section">
+                <h2 className="section-title">Albums from this event</h2>
+                <div className="album-grid">
+                  {albums.map((album) => (
+                    <AlbumCard key={album.id} album={album} showClub />
+                  ))}
+                </div>
               </section>
             )}
           </div>

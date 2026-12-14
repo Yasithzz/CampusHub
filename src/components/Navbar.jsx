@@ -62,7 +62,7 @@ export default function Navbar() {
             Home
           </NavLink>
           <NavLink to="/events" className={linkClass}>
-            Events
+            Workshops &amp; Events
           </NavLink>
           <NavLink to="/clubs" className={linkClass}>
             Clubs

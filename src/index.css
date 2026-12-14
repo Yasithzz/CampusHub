@@ -1790,3 +1790,77 @@ h1, h2, h3 { letter-spacing: -0.025em; }
   z-index: 3;
 }
 .float-card.float-live .float-card-meta { color: var(--live); font-weight: 700; }
+
+/* ---------- photo & media clubs: club type, albums ---------- */
+.tag-photo { background: #ffe8d6; color: #8a3b00; box-shadow: none; }
+.club-kind-tag { position: absolute; top: 12px; left: 12px; box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.35); }
+.club-hero-text .tag-photo { margin-bottom: 0.4rem; }
+.user-cell .tag-photo { font-weight: 700; }
+
+.kind-pick { border: 0; padding: 0; margin: 0 0 0.4rem; min-width: 0; }
+.kind-pick legend { font-weight: 600; margin-bottom: 0.5rem; padding: 0; }
+.kind-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem; }
+.kind-option {
+  position: relative; display: flex; gap: 0.8rem; align-items: flex-start; cursor: pointer;
+  padding: 0.95rem 1rem; border: 1.5px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.kind-option:hover { border-color: var(--brand-soft); }
+.kind-option.chosen { border-color: var(--brand); background: var(--brand-tint); box-shadow: 0 0 0 3px rgb(91 69 245 / 0.12); }
+.kind-option input { position: absolute; opacity: 0; pointer-events: none; }
+.kind-option:has(input:focus-visible) { outline: 3px solid var(--brand); outline-offset: 2px; }
+.kind-icon {
+  display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; flex: none;
+  background: var(--brand-tint); color: var(--brand-dark);
+}
+.kind-option.chosen .kind-icon { background: var(--brand); color: #fff; }
+.kind-text { display: grid; gap: 0.2rem; }
+.kind-text small { color: var(--muted); line-height: 1.4; }
+
+.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
+.album-card {
+  display: grid; grid-template-rows: auto 1fr; text-decoration: none; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden;
+  box-shadow: var(--shadow-sm, 0 2px 8px -4px rgb(0 0 0 / 0.15)); transition: transform 0.2s, box-shadow 0.2s;
+}
+.album-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.album-cover { position: relative; display: block; aspect-ratio: 4 / 3; background: var(--brand-tint); overflow: hidden; }
+.album-cover img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s; }
+.album-card:hover .album-cover img { transform: scale(1.04); }
+/* a second "sheet" peeking out, so the card reads as a stack of photos */
+.album-cover::after {
+  content: ""; position: absolute; inset: auto 10px -6px 10px; height: 10px; border-radius: 0 0 10px 10px;
+  background: rgb(255 255 255 / 0.5);
+}
+.album-count {
+  position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.25rem 0.6rem; border-radius: 999px; background: rgb(14 12 31 / 0.72); color: #fff;
+  font-size: 0.78rem; font-weight: 700; backdrop-filter: blur(6px);
+}
+.album-body { display: grid; gap: 0.2rem; padding: 0.8rem 0.95rem 0.95rem; align-content: start; }
+.album-title { font-size: 1.05rem; line-height: 1.3; }
+.album-event { color: var(--brand-dark); font-size: 0.88rem; font-weight: 600; }
+.album-manage { display: grid; gap: 0.5rem; }
+.album-manage .btn { justify-self: start; }
+
+.album-head {
+  display: flex; gap: 1.5rem; align-items: flex-end; justify-content: space-between; flex-wrap: wrap;
+  margin: 0.5rem 0 1.5rem; padding-bottom: 1.2rem; border-bottom: 1px solid var(--line);
+}
+.album-head-text { flex: 1; min-width: 260px; }
+.album-head-text h1 { margin: 0.4rem 0 0.5rem; }
+.album-by { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--ink); text-decoration: none; }
+.album-by:hover { color: var(--brand-dark); }
+.album-meta { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin: 0 0 0.6rem; color: var(--muted); font-weight: 600; }
+.album-meta > * { display: inline-flex; align-items: center; gap: 0.35rem; }
+.album-event-link { color: var(--brand-dark); }
+.album-head-actions { display: grid; gap: 0.6rem; justify-items: end; }
+@media (max-width: 760px) {
+  .album-head-actions { justify-items: start; }
+  .album-grid { grid-template-columns: repeat(2, 1fr); gap: 0.7rem; }
+  .album-body { padding: 0.6rem 0.7rem 0.75rem; }
+}
+
+.tile-caption { margin: 0.5rem 0.8rem 0; padding: 0.45rem 0.6rem; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; }
+.tile-actions { display: flex; flex-wrap: wrap; }
+.tile-actions .btn { margin-right: 0; }

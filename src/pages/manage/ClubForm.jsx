@@ -1,6 +1,8 @@
 import { useState } from "react";
+import Icon from "../../components/Icon";
 import ImageInput from "../../components/ImageInput";
 import Notice from "../../components/Notice";
+import { CLUB_KINDS } from "../../utils";
 
 /** Used both to create a club and to edit its details. Every field but the logo is required. */
 export default function ClubForm({ initial, submitLabel, onSubmit, onCancel }) {
@@ -10,6 +12,7 @@ export default function ClubForm({ initial, submitLabel, onSubmit, onCancel }) {
     contactEmail: initial?.contactEmail ?? "",
     coverImageId: initial?.coverImageId ?? "",
     logoImageId: initial?.logoImageId ?? "",
+    kind: initial?.kind ?? "events",
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,6 +38,29 @@ export default function ClubForm({ initial, submitLabel, onSubmit, onCancel }) {
 
   return (
     <form onSubmit={submit} className="form-grid">
+      <fieldset className="form-full kind-pick">
+        <legend>What does the club do?</legend>
+        <div className="kind-options">
+          {CLUB_KINDS.map((k) => (
+            <label key={k.value} className={values.kind === k.value ? "kind-option chosen" : "kind-option"}>
+              <input
+                type="radio"
+                name="kind"
+                value={k.value}
+                checked={values.kind === k.value}
+                onChange={set("kind")}
+              />
+              <span className="kind-icon" aria-hidden="true">
+                <Icon name={k.value === "photos" ? "camera" : "calendar"} size={22} />
+              </span>
+              <span className="kind-text">
+                <strong>{k.label}</strong>
+                <small>{k.text}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="form-col">
         <label className="field">
           <span>Club name</span>

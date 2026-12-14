@@ -101,3 +101,21 @@ export function timeUntil(iso, now = Date.now()) {
   const days = Math.round(hours / 24);
   return `in ${days} days`;
 }
+
+/** Photo & media clubs share photo albums instead of running events. */
+export const isPhotoClub = (club) => club?.kind === "photos";
+
+export const CLUB_KINDS = [
+  {
+    value: "events",
+    label: "Workshops & Events",
+    text: "Runs workshops, meetups and competitions that students register for. Can keep a photo gallery too.",
+  },
+  {
+    value: "photos",
+    label: "Photo & media",
+    text: "Posts photo albums, like a page. An album can mention the event it was taken at. No events to run.",
+  },
+];
+
+export const photoCount = (n) => `${n} ${n === 1 ? "photo" : "photos"}`;

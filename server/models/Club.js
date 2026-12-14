@@ -16,6 +16,9 @@ const clubSchema = new mongoose.Schema(
     // lower-cased copy of the name, used to keep club names unique ignoring case
     nameLower: { type: String, required: true, unique: true },
     description: { type: String, default: "", maxlength: 2000 },
+    // What the club does: "events" clubs run events students register for; "photos" clubs
+    // (photography and media) share photo albums instead, like a page.
+    kind: { type: String, enum: ["events", "photos"], default: "events" },
     contactEmail: { type: String, default: "", maxlength: 200 },
     coverImage: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
     // Square club picture shown next to the name. Optional.

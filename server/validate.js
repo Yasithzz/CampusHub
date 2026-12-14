@@ -129,10 +129,40 @@ export const clubSchema = z.object({
   coverImageId: objectId,
   // Optional square logo; null removes it.
   logoImageId: z.preprocess((v) => (v === "" ? null : v), objectId.nullable().optional()),
+  kind: z.enum(["events", "photos"], { message: "Choose what the club does" }).optional().default("events"),
 });
 
 // When editing a club the cover picture can stay as it is.
-export const clubUpdateSchema = clubSchema.extend({ coverImageId: objectId.optional() });
+export const clubUpdateSchema = clubSchema.extend({
+  coverImageId: objectId.optional(),
+  // Left out: keep the club's type.
+  kind: z.enum(["events", "photos"], { message: "Choose what the club does" }).optional(),
+});
+
+const albumPhotoSchema = z.object({
+  imageId: objectId,
+  caption: z.string().trim().max(200, "Keep captions under 200 characters").optional().default(""),
+});
+
+export const albumSchema = z.object({
+  clubId: objectId,
+  title: z.string().trim().min(1, "Give the album a title").max(100),
+  description: z.string().trim().max(1000).optional().default(""),
+  eventId: z.preprocess(blankToUndefined, objectId.optional()),
+  photos: z.array(albumPhotoSchema).min(1, "Add at least one photo").max(50, "Add at most 50 photos at a time"),
+});
+
+export const albumUpdateSchema = z.object({
+  title: z.string().trim().min(1, "Give the album a title").max(100),
+  description: z.string().trim().max(1000).optional().default(""),
+  // null or "" removes the event.
+  eventId: z.preprocess((v) => (v === "" ? null : v), objectId.nullable().optional()),
+  coverPhotoId: objectId.optional(),
+});
+
+export const albumPhotosSchema = z.object({
+  photos: z.array(albumPhotoSchema).min(1, "Add at least one photo").max(50, "Add at most 50 photos at a time"),
+});
 
 export const galleryItemSchema = z.object({
   imageId: objectId,

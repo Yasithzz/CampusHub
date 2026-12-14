@@ -19,7 +19,7 @@ export default function Footer() {
         </div>
         <nav aria-label="Explore" className="footer-col">
           <h2>Explore</h2>
-          <Link to="/events">Events</Link>
+          <Link to="/events">Workshops &amp; Events</Link>
           <Link to="/clubs">Clubs</Link>
           <Link to="/clubs/rankings">Club rankings</Link>
         </nav>

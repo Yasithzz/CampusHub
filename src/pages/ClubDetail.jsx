@@ -3,11 +3,13 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
-import { canManageClub, isPast, namesList } from "../utils";
+import { canManageClub, isPast, isPhotoClub, namesList } from "../utils";
 import Avatar from "../components/Avatar";
 import ShareButton from "../components/ShareButton";
 import JoinButton from "../components/JoinButton";
 import EventRow from "../components/EventRow";
+import AlbumCard from "../components/AlbumCard";
+import Icon from "../components/Icon";
 import Gallery from "../components/Gallery";
 import Notice from "../components/Notice";
 
@@ -17,12 +19,13 @@ export default function ClubDetail() {
   const location = useLocation();
 
   const loader = useCallback(async () => {
-    const [club, events, rankings] = await Promise.all([
+    const [club, events, albums, rankings] = await Promise.all([
       api.get(`/clubs/${id}`),
       api.get(`/events?clubId=${id}`),
+      api.get(`/albums?clubId=${id}`),
       api.get("/clubs/rankings?period=month").catch(() => null),
     ]);
-    return { club, events, rank: rankings?.list.find((r) => r.club.id === id) ?? null };
+    return { club, events, albums, rank: rankings?.list.find((r) => r.club.id === id) ?? null };
   }, [id]);
   const { data, error: loadError, reload } = useLoad(loader);
   const [actionError, setActionError] = useState("");
@@ -40,7 +43,8 @@ export default function ClubDetail() {
     );
   }
 
-  const { club, events, rank } = data;
+  const { club, events, albums, rank } = data;
+  const photoClub = isPhotoClub(club);
   const upcoming = events.filter((e) => !isPast(e.eventDate));
   const past = events.filter((e) => isPast(e.eventDate)).reverse();
   const pastShown = showAllPast ? past : past.slice(0, 3);
@@ -60,6 +64,11 @@ export default function ClubDetail() {
         <div className="club-hero-body">
           <Avatar name={club.name} imageId={club.logoImageId} className="club-avatar club-avatar-lg" />
           <div className="club-hero-text">
+            {photoClub && (
+              <span className="tag tag-photo">
+                <Icon name="camera" size={13} /> Photo &amp; media club
+              </span>
+            )}
             <h1>{club.name}</h1>
             <p className="muted">
               {club.admins.length > 0 && <>Run by {namesList(club.admins)} · </>}
@@ -99,6 +108,24 @@ export default function ClubDetail() {
             <p className="detail-desc">{club.description || "No description yet."}</p>
           </section>
 
+          {(photoClub || albums.length > 0) && (
+            <section className="section">
+              <h2 className="section-title">
+                Albums {albums.length > 0 && <span className="muted">({albums.length})</span>}
+              </h2>
+              {albums.length === 0 ? (
+                <p className="empty">No albums yet. Join the club to hear when the first one is posted.</p>
+              ) : (
+                <div className="album-grid">
+                  {albums.map((album) => (
+                    <AlbumCard key={album.id} album={album} />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {(!photoClub || events.length > 0) && (
           <section className="section">
             <h2 className="section-title">Upcoming events</h2>
             {upcoming.length === 0 && <p className="empty">No upcoming events right now. Check back soon.</p>}
@@ -112,6 +139,7 @@ export default function ClubDetail() {
               ))}
             </div>
           </section>
+          )}
 
           {past.length > 0 && (
             <section className="section">
@@ -160,10 +188,17 @@ export default function ClubDetail() {
                 <dt>Members</dt>
                 <dd>{club.memberCount}</dd>
               </div>
-              <div>
-                <dt>Upcoming events</dt>
-                <dd>{upcoming.length}</dd>
-              </div>
+              {photoClub ? (
+                <div>
+                  <dt>Albums</dt>
+                  <dd>{albums.length}</dd>
+                </div>
+              ) : (
+                <div>
+                  <dt>Upcoming events</dt>
+                  <dd>{upcoming.length}</dd>
+                </div>
+              )}
             </dl>
             <p className="share-label">Invite friends to this club</p>
             <ShareButton
@@ -175,14 +210,16 @@ export default function ClubDetail() {
         </aside>
       </div>
 
-      <section className="section">
-        <h2 className="section-title">Gallery</h2>
-        {club.gallery.length === 0 ? (
-          <p className="empty">No photos yet.</p>
-        ) : (
-          <Gallery photos={club.gallery} />
-        )}
-      </section>
+      {(!photoClub || club.gallery.length > 0) && (
+        <section className="section">
+          <h2 className="section-title">Gallery</h2>
+          {club.gallery.length === 0 ? (
+            <p className="empty">No photos yet.</p>
+          ) : (
+            <Gallery photos={club.gallery} />
+          )}
+        </section>
+      )}
     </>
   );
 }
