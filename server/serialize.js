@@ -75,20 +75,23 @@ export const fieldDto = (f) => ({
   options: f.options ?? [],
 });
 
-// Events have no end time: one counts as happening for this many hours after it starts.
+// Older events have no end time: they count as on for this many hours after they start.
 export const LIVE_HOURS = 3;
 
-/** True from the event's start until LIVE_HOURS later, unless it was cancelled. */
-export const inLiveWindow = (event, now = Date.now()) => {
-  const start = new Date(event.eventDate).getTime();
-  return !event.cancelled && start <= now && now < start + LIVE_HOURS * 3600000;
-};
+/** When the event finishes: its end time, or LIVE_HOURS after the start for older events. */
+export const endOf = (event) =>
+  event.endDate ? new Date(event.endDate) : new Date(new Date(event.eventDate).getTime() + LIVE_HOURS * 3600000);
+
+/** True from the event's start until it ends, unless it was cancelled. */
+export const inLiveWindow = (event, now = Date.now()) =>
+  !event.cancelled && new Date(event.eventDate).getTime() <= now && now < endOf(event).getTime();
 
 export const eventDto = (event) => ({
   id: String(event._id),
   title: event.title,
   description: event.description || "",
   eventDate: iso(event.eventDate),
+  endDate: event.endDate ? iso(event.endDate) : null,
   venue: event.venue,
   capacity: event.capacity,
   registeredCount: event.capacity - event.seatsLeft,

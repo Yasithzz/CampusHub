@@ -18,7 +18,7 @@ import {
   postponeEventSchema,
   registrationWindowSchema,
 } from "../validate.js";
-import { LIVE_HOURS, eventDto, inLiveWindow, registrationDeadlineOf } from "../serialize.js";
+import { endOf, eventDto, inLiveWindow, registrationDeadlineOf } from "../serialize.js";
 import { assertImage, deleteImages } from "../images.js";
 import { findClubOr404 } from "./clubs.js";
 import { notifySafely } from "../notify.js";
@@ -157,7 +157,7 @@ router.put(
     assertRunsClub(req.user, await findClubOr404(String(event.club)));
     assertNotCancelled(event);
 
-    const { clubId, imageId, fields, registrationDeadline, ...data } = parse(eventSchema, req.body);
+    const { clubId, imageId, fields, registrationDeadline, endDate, ...data } = parse(eventSchema, req.body);
     const targetClub = await findClubOr404(clubId);
     assertRunsClub(req.user, targetClub);
 
@@ -169,6 +169,7 @@ router.put(
     const oldImage = event.image;
     const changes = {
       ...data,
+      ...(endDate ? { endDate } : {}),
       registrationDeadline: registrationDeadline ?? data.eventDate,
       fields: toFields(fields),
       club: targetClub._id,
@@ -182,7 +183,7 @@ router.put(
     const change = data.capacity - event.capacity;
     const updated = await Event.findOneAndUpdate(
       { _id: event._id, capacity: event.capacity, seatsLeft: { $gte: -change } },
-      { $set: changes, $inc: { seatsLeft: change } }
+      { $set: changes, $inc: { seatsLeft: change }, ...(endDate ? {} : { $unset: { endDate: 1 } }) }
     );
     if (!updated) throw new HttpError(409, "This event just changed. Please try again");
     if (changes.image && oldImage) await deleteImages([oldImage]);
@@ -190,6 +191,9 @@ router.put(
     // Tell the people who registered when the time or place moves.
     const moved = [];
     if (data.eventDate.getTime() !== event.eventDate.getTime()) moved.push(`New date and time: ${formatWhen(data.eventDate)}.`);
+    else if (endDate && event.endDate && endDate.getTime() !== event.endDate.getTime()) {
+      moved.push(`It now ends at ${formatWhen(endDate)}.`);
+    }
     if (data.venue !== event.venue) moved.push(`New venue: ${data.venue}.`);
     if (moved.length > 0) {
       await notifySafely(othersThan(await registeredUsers(event._id), req.user), {
@@ -278,7 +282,7 @@ router.put(
     const { live } = parse(liveSchema, req.body);
     if (live) {
       if (event.eventDate.getTime() > Date.now()) throw new HttpError(400, "You can show it as happening once it has started");
-      if (!inLiveWindow(event)) throw new HttpError(400, `This event started more than ${LIVE_HOURS} hours ago`);
+      if (!inLiveWindow(event)) throw new HttpError(400, "This event has already ended");
     }
     const wasLive = Boolean(event.liveApprovedAt);
     await Event.updateOne(
@@ -293,7 +297,7 @@ router.put(
       await notifySafely(othersThan(await registeredUsers(event._id), req.user), {
         type: "event_live",
         title: `${event.title} is happening now`,
-        body: `It started at ${formatWhen(event.eventDate)} at ${event.venue}. Head over!`,
+        body: `At ${event.venue} until ${formatWhen(endOf(event))}. Head over!`,
         link: `/events/${event._id}`,
       });
     }
@@ -333,7 +337,7 @@ router.put(
     const club = await findClubOr404(String(event.club));
     assertRunsClub(req.user, club);
     assertNotCancelled(event);
-    const { eventDate, registrationDeadline, reason } = parse(postponeEventSchema, req.body);
+    const { eventDate, endDate, registrationDeadline, reason } = parse(postponeEventSchema, req.body);
     const now = Date.now();
     if (event.eventDate.getTime() <= now) throw new HttpError(400, "This event has already started");
     if (eventDate.getTime() <= event.eventDate.getTime()) {
@@ -353,6 +357,10 @@ router.put(
       {
         $set: {
           eventDate,
+          // Without a new end time it keeps the same length.
+          ...(endDate || event.endDate
+            ? { endDate: endDate ?? new Date(eventDate.getTime() + (event.endDate - event.eventDate)) }
+            : {}),
           registrationDeadline: deadline,
           postponedFrom: event.postponedFrom ?? event.eventDate,
           postponeReason: reason,

@@ -77,10 +77,15 @@ export default function ManageEvents({ club, notify, oversee = false }) {
               setActionError(`Choose a date after the current one (${formatShort(event.eventDate)}).`);
               return;
             }
+            if (postponing.endDate && new Date(postponing.endDate) <= new Date(postponing.eventDate)) {
+              setActionError("The event must end after it starts.");
+              return;
+            }
             const ok = await run(
               () =>
                 api.put(`/events/${event.id}/postpone`, {
                   eventDate: new Date(postponing.eventDate).toISOString(),
+                  endDate: postponing.endDate ? new Date(postponing.endDate).toISOString() : null,
                   registrationDeadline: postponing.registrationDeadline
                     ? new Date(postponing.registrationDeadline).toISOString()
                     : null,
@@ -100,6 +105,16 @@ export default function ManageEvents({ club, notify, oversee = false }) {
               value={postponing.eventDate}
               onChange={(e) => setPostponing({ ...postponing, eventDate: e.target.value })}
             />
+          </label>
+          <label className="field">
+            <span>New end time (optional)</span>
+            <input
+              type="datetime-local"
+              min={postponing.eventDate || undefined}
+              value={postponing.endDate ?? ""}
+              onChange={(e) => setPostponing({ ...postponing, endDate: e.target.value })}
+            />
+            <small className="hint">Leave empty to keep the same length.</small>
           </label>
           <label className="field">
             <span>Registration closes (optional)</span>

@@ -4,7 +4,7 @@ import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
 import { useNow } from "../useNow";
-import { canManageClub, formatDate, formatShort, formatTime, isLive, isOnNow, isPast, startedAgo } from "../utils";
+import { canManageClub, endOf, formatDate, formatShort, formatTime, isLive, isOnNow, isPast, startedAgo, timeRange } from "../utils";
 import Gallery from "../components/Gallery";
 import Notice from "../components/Notice";
 import StudentIdInput from "../components/StudentIdInput";
@@ -143,7 +143,8 @@ export default function EventDetail() {
         <p className="box-note live-note">
           <span className="live-dot" aria-hidden="true" />
           <span>
-            <strong>Students see this as Happening now.</strong> It {startedAgo(event.eventDate)}.
+            <strong>Students see this as Happening now</strong> until it ends at{" "}
+            {formatTime(endOf(event).toISOString())}.
           </span>
         </p>
         <button
@@ -176,7 +177,7 @@ export default function EventDetail() {
       <p className="box-note live-note">
         <span className="live-dot" aria-hidden="true" />
         <span>
-          <strong>Happening now</strong> at {event.venue}, {startedAgo(event.eventDate)}.
+          <strong>Happening now</strong> at {event.venue} until {formatTime(endOf(event).toISOString())}.
           {registered ? " You're registered: have your student ID ready." : ""}
         </span>
       </p>
@@ -318,7 +319,7 @@ export default function EventDetail() {
                 </div>
                 <div>
                   <dt>Time</dt>
-                  <dd>{formatTime(event.eventDate)}</dd>
+                  <dd>{timeRange(event)}</dd>
                 </div>
                 <div>
                   <dt>Venue</dt>

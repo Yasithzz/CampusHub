@@ -1,13 +1,26 @@
 export const isPast = (iso) => new Date(iso).getTime() < Date.now();
 
-// Events have a start time but no end time, so an event counts as on for this many hours
-// after it starts.
+// Older events have no end time: they count as on for this many hours after they start.
 export const LIVE_HOURS = 3;
 
-/** True from the moment an event starts until LIVE_HOURS later (never for a cancelled one). */
+/** When the event finishes: its end time, or LIVE_HOURS after the start for older events. */
+export const endOf = (event) =>
+  event.endDate ? new Date(event.endDate) : new Date(new Date(event.eventDate).getTime() + LIVE_HOURS * 3600000);
+
+/** True from the moment an event starts until it ends (never for a cancelled one). */
 export function isOnNow(event, now = Date.now()) {
-  const start = new Date(event.eventDate).getTime();
-  return !event.cancelled && start <= now && now < start + LIVE_HOURS * 3600000;
+  return !event.cancelled && new Date(event.eventDate).getTime() <= now && now < endOf(event).getTime();
+}
+
+/** "6:00 PM – 8:00 PM", or "6:00 PM – Tue 9:00 AM" when it ends on another day; just the start without an end time. */
+export function timeRange(event) {
+  const start = formatTime(event.eventDate);
+  if (!event.endDate) return start;
+  const from = new Date(event.eventDate);
+  const to = new Date(event.endDate);
+  const sameDay = from.toDateString() === to.toDateString();
+  const end = sameDay ? formatTime(event.endDate) : `${to.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${formatTime(event.endDate)}`;
+  return `${start} – ${end}`;
 }
 
 /** On now, and one of the club's admins approved showing it as "Happening now". */

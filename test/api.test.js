@@ -1070,6 +1070,40 @@ describe("CampusHub API", () => {
     await Event.deleteOne({ _id: event.id });
   });
 
+  it("events have an end time that decides how long they show as happening now", async () => {
+    const image = (await uploadImage(ctx.admin1)).data.id;
+    const start = futureDate(3);
+    const end = new Date(new Date(start).getTime() + 2 * 3600000).toISOString();
+    const body = { title: "Workshop", eventDate: start, endDate: end, venue: "Lab", capacity: 5, imageId: image, clubId: ctx.club.id };
+
+    const before = await call("POST", "/api/events", { token: ctx.admin1, body: { ...body, endDate: start } });
+    assert.equal(before.status, 400, "must end after it starts");
+    assert.match(before.data.message, /end after it starts/);
+    const tooLong = new Date(new Date(start).getTime() + 15 * 86400000).toISOString();
+    assert.equal((await call("POST", "/api/events", { token: ctx.admin1, body: { ...body, endDate: tooLong } })).status, 400);
+
+    const event = (await call("POST", "/api/events", { token: ctx.admin1, body })).data;
+    assert.equal(event.endDate, end);
+
+    // Postponing keeps the same length unless a new end time is given.
+    const moved = await call("PUT", `/api/events/${event.id}/postpone`, { token: ctx.admin1, body: { eventDate: futureDate(5) } });
+    assert.equal(new Date(moved.data.endDate) - new Date(moved.data.eventDate), 2 * 3600000);
+
+    const setLive = () => call("PUT", `/api/events/${event.id}/live`, { token: ctx.admin1, body: { live: true } });
+    // A long event is still on four hours after it starts, because its end time has not come.
+    const hour = 3600000;
+    await Event.updateOne({ _id: event.id }, { $set: { eventDate: new Date(Date.now() - 4 * hour), endDate: new Date(Date.now() + hour) } });
+    assert.ok((await call("GET", "/api/me/notifications", { token: ctx.admin1 })).data.list.some((n) => n.type === "live_request" && n.link === `/events/${event.id}`));
+    assert.equal((await setLive()).status, 200);
+
+    // Once the end time has passed it cannot be shown as happening.
+    await Event.updateOne({ _id: event.id }, { $set: { eventDate: new Date(Date.now() - hour), endDate: new Date(Date.now() - 60000) }, $unset: { liveApprovedAt: 1 } });
+    const ended = await setLive();
+    assert.equal(ended.status, 400);
+    assert.match(ended.data.message, /already ended/);
+    await Event.deleteOne({ _id: event.id });
+  });
+
   it("link previews show an event's or club's title and picture", async () => {
     const owner = await User.findOne();
     const club = await Club.create({ name: "Preview Club", nameLower: "preview club", description: "We <test> previews." });

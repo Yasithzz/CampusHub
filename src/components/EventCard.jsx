@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { imageUrl } from "../api";
-import { eventStatus, formatTime, isLive, isOnNow, isPast } from "../utils";
+import { eventStatus, isLive, isOnNow, isPast, timeRange } from "../utils";
 import Icon from "./Icon";
 
 /** An event as a card with its picture: used in grids on the home and events pages. */
@@ -50,7 +50,7 @@ export default function EventCard({ event, registered = false, children }) {
         <p className="ecard-meta">
           <span>
             <Icon name="clock" size={15} />
-            {date.toLocaleDateString([], { weekday: "short" })}, {formatTime(event.eventDate)}
+            {date.toLocaleDateString([], { weekday: "short" })}, {timeRange(event)}
           </span>
           <span>
             <Icon name="pin" size={15} />

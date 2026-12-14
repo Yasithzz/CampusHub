@@ -4,7 +4,7 @@ import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
 import { useNow } from "../useNow";
-import { formatDate, formatTime, greeting, isLive, isPast, roleLabel, startedAgo, timeUntil } from "../utils";
+import { endOf, formatDate, formatTime, greeting, isLive, isPast, roleLabel, startedAgo, timeRange, timeUntil } from "../utils";
 import Avatar from "../components/Avatar";
 import EventRow from "../components/EventRow";
 import Icon from "../components/Icon";
@@ -106,7 +106,7 @@ export default function MySpace() {
             </h2>
             <p className="ticket-meta">
               <span>
-                <Icon name="clock" size={16} /> Started {formatTime(event.eventDate)}
+                <Icon name="clock" size={16} /> Until {formatTime(endOf(event).toISOString())}
               </span>
               <span>
                 <Icon name="pin" size={16} /> {event.venue}
@@ -139,7 +139,7 @@ export default function MySpace() {
                 <Icon name="calendar" size={16} /> {formatDate(next.eventDate)}
               </span>
               <span>
-                <Icon name="clock" size={16} /> {formatTime(next.eventDate)}
+                <Icon name="clock" size={16} /> {timeRange(next)}
               </span>
               <span>
                 <Icon name="pin" size={16} /> {next.venue}

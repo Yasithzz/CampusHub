@@ -15,7 +15,7 @@ import {
   parse,
   profileSchema,
 } from "../validate.js";
-import { LIVE_HOURS, accountDto, clubDto, eventDto, notificationDto } from "../serialize.js";
+import { LIVE_HOURS, accountDto, clubDto, eventDto, inLiveWindow, notificationDto } from "../serialize.js";
 import { notifySafely } from "../notify.js";
 import { formatWhen } from "../dates.js";
 import { MAX_IMAGE_BYTES, deleteImages, sniffImageType } from "../images.js";
@@ -173,13 +173,14 @@ async function addLiveRequests(user) {
   const events = await Event.find(
     {
       club: { $in: clubs.map((c) => c._id) },
-      eventDate: { $gt: new Date(now - LIVE_HOURS * 3600000), $lte: new Date(now) },
+      eventDate: { $lte: new Date(now) },
+      $or: [{ endDate: { $gt: new Date(now) } }, { endDate: null, eventDate: { $gt: new Date(now - LIVE_HOURS * 3600000) } }],
       cancelled: { $ne: true },
       liveApprovedAt: { $exists: false },
     },
-    { title: 1, eventDate: 1 }
+    { title: 1, eventDate: 1, endDate: 1, cancelled: 1 }
   ).lean();
-  for (const event of events) {
+  for (const event of events.filter((e) => inLiveWindow(e, now))) {
     await Notification.updateOne(
       { user: user._id, key: `live:${event._id}:${event.eventDate.getTime()}` },
       {

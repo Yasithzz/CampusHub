@@ -19,6 +19,7 @@ const LABELS = {
   logoImageId: "Club logo",
   title: "Event title",
   eventDate: "Date and time",
+  endDate: "End time",
   reason: "Reason",
   venue: "Venue",
   capacity: "Maximum registrations",
@@ -152,11 +153,24 @@ const fieldSchema = z
     path: ["options"],
   });
 
+const MAX_EVENT_DAYS = 14;
+
+/** The end time, when given, must come after the start and within two weeks of it. */
+function checkEnd(d, ctx) {
+  if (!d.endDate) return;
+  if (d.endDate <= d.eventDate) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "The event must end after it starts", path: ["endDate"] });
+  } else if (d.endDate - d.eventDate > MAX_EVENT_DAYS * 86400000) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `An event can last at most ${MAX_EVENT_DAYS} days`, path: ["endDate"] });
+  }
+}
+
 export const eventSchema = z
   .object({
     title: z.string().trim().min(1, "Title is required").max(150),
     description: z.string().max(2000).optional().default(""),
     eventDate: z.coerce.date({ invalid_type_error: "Enter a valid date and time" }),
+    endDate: optionalDate,
     venue: z.string().trim().min(1, "Venue is required").max(150),
     capacity: z.coerce
       .number()
@@ -171,7 +185,8 @@ export const eventSchema = z
   .refine((d) => !d.registrationDeadline || d.registrationDeadline <= d.eventDate, {
     message: "Registration must close before the event starts",
     path: ["registrationDeadline"],
-  });
+  })
+  .superRefine(checkEnd);
 
 export const registrationWindowSchema = z
   .object({
@@ -187,13 +202,15 @@ export const cancelEventSchema = z.object({ reason: reasonSchema });
 export const postponeEventSchema = z
   .object({
     eventDate: z.coerce.date({ required_error: "Choose the new date and time", invalid_type_error: "Enter a valid date and time" }),
+    endDate: optionalDate,
     registrationDeadline: optionalDate,
     reason: reasonSchema,
   })
   .refine((d) => !d.registrationDeadline || d.registrationDeadline <= d.eventDate, {
     message: "Registration must close before the event starts",
     path: ["registrationDeadline"],
-  });
+  })
+  .superRefine(checkEnd);
 
 // Student IDs: letters, numbers and forward slashes only (e.g. IT21004567 or 2021/CS/045).
 export const answersSchema = z.object({

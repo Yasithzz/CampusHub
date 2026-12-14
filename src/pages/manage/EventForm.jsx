@@ -10,6 +10,7 @@ const fromEvent = (event) => ({
   description: event?.description ?? "",
   imageId: event?.imageId ?? "",
   eventDate: toInputValue(event?.eventDate),
+  endDate: toInputValue(event?.endDate),
   venue: event?.venue ?? "",
   capacity: event?.capacity ?? 50,
   registrationDeadline: event?.id ? toInputValue(event.registrationDeadline) : "",
@@ -45,6 +46,10 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
       setError(`The event date and time has already passed. Choose a time after now (${formatShort(new Date().toISOString())}).`);
       return;
     }
+    if (values.endDate && new Date(values.endDate) <= new Date(values.eventDate)) {
+      setError("The event must end after it starts.");
+      return;
+    }
     if (values.registrationDeadline && values.registrationDeadline > values.eventDate) {
       setError("Registration must close before the event starts.");
       return;
@@ -61,6 +66,7 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
         description: values.description,
         imageId: values.imageId,
         eventDate: toIso(values.eventDate),
+        endDate: toIso(values.endDate),
         venue: values.venue,
         capacity: Number(values.capacity),
         registrationDeadline: toIso(values.registrationDeadline),
@@ -108,17 +114,39 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
         />
       </div>
 
-      <div className="form-full field-row">
+      <div className="form-full field-row two">
         <label className="field">
-          <span>Date and time</span>
+          <span>Starts</span>
           <input
             type="datetime-local"
             required
             value={values.eventDate}
-            onChange={set("eventDate")}
+            onChange={(e) => {
+              const eventDate = e.target.value;
+              // Keep the same length when the start moves; suggest two hours for a new event.
+              setValues((v) => {
+                const length = v.endDate && v.eventDate ? new Date(v.endDate) - new Date(v.eventDate) : 2 * 3600000;
+                const endDate = eventDate ? toInputValue(new Date(new Date(eventDate).getTime() + Math.max(length, 0)).toISOString()) : v.endDate;
+                return { ...v, eventDate, endDate };
+              });
+            }}
           />
           <small className="hint">Must be later than now.</small>
         </label>
+        <label className="field">
+          <span>Ends</span>
+          <input
+            type="datetime-local"
+            required
+            min={values.eventDate || undefined}
+            value={values.endDate}
+            onChange={set("endDate")}
+          />
+          <small className="hint">It shows as happening now until this time.</small>
+        </label>
+      </div>
+
+      <div className="form-full field-row two">
         <label className="field">
           <span>Venue</span>
           <input required maxLength={150} value={values.venue} onChange={set("venue")} />

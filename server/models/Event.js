@@ -15,6 +15,8 @@ const eventSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true, maxlength: 150 },
     description: { type: String, default: "", maxlength: 2000 },
     eventDate: { type: Date, required: true },
+    // When it finishes. Events made before end times were added have none.
+    endDate: { type: Date },
     venue: { type: String, required: true, trim: true, maxlength: 150 },
     capacity: { type: Number, required: true, min: 1 },
     // Seats still available. Registering decrements it atomically, so two people

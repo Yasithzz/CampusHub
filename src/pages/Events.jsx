@@ -4,7 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
 import { useNow } from "../useNow";
-import { LIVE_HOURS, isLive, isPast } from "../utils";
+import { isLive, isPast } from "../utils";
 import Avatar from "../components/Avatar";
 import EventCard from "../components/EventCard";
 import Icon from "../components/Icon";
@@ -67,7 +67,7 @@ export default function Events() {
   };
 
   const mine = (events || []).filter((e) => !mineOnly || myIds.has(e.id));
-  // Started in the last few hours: shown on their own above what is coming up.
+  // On right now (started, not yet ended): shown on their own above what is coming up.
   const live = when === "upcoming" ? mine.filter((e) => isLive(e, now)) : [];
   const visible = mine.filter((e) =>
     when === "past" ? isPast(e.eventDate) && !isLive(e, now) : !isPast(e.eventDate)
@@ -248,7 +248,7 @@ export default function Events() {
         <section className="live-group" aria-labelledby="live-now">
           <h2 id="live-now" className="live-title">
             <span className="live-dot" aria-hidden="true" /> Happening now
-            <small>Started in the last {LIVE_HOURS} hours</small>
+            <small>On right now, until each one ends</small>
           </h2>
           <div className="ecard-grid">{live.map(renderCard)}</div>
         </section>
