@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
-import { formatShort, isLive, isPast, lkr, fromPrice } from "../utils";
+import { formatShort, isLive, isPast, lkr, fromPrice, timeUntil } from "../utils";
 import { useNow } from "../useNow";
 import Avatar from "../components/Avatar";
 import ClubCard from "../components/ClubCard";
@@ -118,6 +118,85 @@ function nudgeFor(event) {
   if (almostGone) return { icon: "spark", text: `Only ${left} ${left === 1 ? "seat" : "seats"} left`, cta: "Grab one" };
   if (event.registeredCount >= 3) return { icon: "users", text: `${event.registeredCount} students going`, cta: "Join them" };
   return { icon: "spark", text: "Free entry", cta: "Save your seat" };
+}
+
+// An event is a last chance when sign-up closes within this long, or few places are left.
+const CLOSING_SOON_MS = 3 * 24 * 60 * 60 * 1000;
+const placesLeft = (event) => Math.max(event.capacity - event.registeredCount, 0);
+const fewLeft = (event) => placesLeft(event) <= Math.max(5, Math.ceil(event.capacity * 0.2));
+
+/** Open events that close soon or are nearly full, most urgent first. */
+function lastChances(events, now, skipIds) {
+  return events
+    .filter((e) => e.registrationOpen && !e.cancelled && !skipIds.has(e.id) && placesLeft(e) > 0)
+    .map((e) => ({ event: e, closesIn: new Date(e.registrationDeadline).getTime() - now }))
+    .filter(({ event, closesIn }) => closesIn > 0 && (closesIn <= CLOSING_SOON_MS || fewLeft(event)))
+    .sort((a, b) => a.closesIn - b.closesIn)
+    .slice(0, 4);
+}
+
+function LastChanceCard({ event, closesIn, now }) {
+  const left = placesLeft(event);
+  const unit = event.ticketed ? (left === 1 ? "ticket" : "tickets") : left === 1 ? "seat" : "seats";
+  const taken = Math.min(100, Math.round((event.registeredCount / event.capacity) * 100));
+  const closing = closesIn <= CLOSING_SOON_MS;
+  const hot = fewLeft(event);
+  return (
+    <Link to={`/events/${event.id}`} className={`lc-card${closesIn <= 86400000 ? " urgent" : ""}`}>
+      <span className="lc-media">
+        {event.imageId ? <img src={imageUrl(event.imageId)} alt="" loading="lazy" /> : <span className="ecard-fallback" />}
+        <span className={`lc-flag${hot ? " hot" : ""}`}>
+          <Icon name={hot ? "users" : "clock"} size={13} />
+          {hot ? `Only ${left} ${unit} left` : `Closes ${timeUntil(event.registrationDeadline, now)}`}
+        </span>
+      </span>
+      <span className="lc-body">
+        <span className="lc-club">{event.clubName}</span>
+        <span className="lc-title">{event.title}</span>
+        <span className="lc-meta">
+          <Icon name="calendar" size={13} /> {formatShort(event.eventDate)}
+        </span>
+        <span className="lc-meter" aria-hidden="true">
+          <span style={{ width: `${taken}%` }} />
+        </span>
+        <span className="lc-facts">
+          <span>
+            <strong>{left}</strong> of {event.capacity} {event.ticketed ? "tickets" : "seats"} left
+          </span>
+          {closing && hot && <span className="lc-closes">Closes {timeUntil(event.registrationDeadline, now)}</span>}
+        </span>
+        <span className="lc-cta">
+          {event.ticketed ? `Get tickets · from ${lkr(fromPrice(event))}` : "Register now"} <Icon name="arrow" size={15} />
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/** First thing under the hero: events you can still get into, but not for long. */
+function LastChance({ items, now }) {
+  return (
+    <section className="last-chance" aria-labelledby="last-chance">
+      <div className="lc-inner">
+        <div className="lc-head">
+          <div>
+            <span className="lc-kicker">
+              <span className="lc-pulse" aria-hidden="true" /> Last chance
+            </span>
+            <h2 id="last-chance">Closing soon, filling fast</h2>
+          </div>
+          <Link to="/events" className="pill-link">
+            All events <Icon name="arrow" size={16} />
+          </Link>
+        </div>
+        <div className="lc-grid">
+          {items.map(({ event, closesIn }) => (
+            <LastChanceCard key={event.id} event={event} closesIn={closesIn} now={now} />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
 }
 
 /** Up to three real upcoming events, drawn as floating cards next to the headline. */
@@ -247,8 +326,9 @@ export default function Home() {
       api.get("/events?featured=1"),
       api.get("/clubs/rankings?period=month").catch(() => null),
       api.get("/albums?limit=6").catch(() => []),
+      user && user.role !== "SUPER_ADMIN" ? api.get("/me/events").catch(() => []) : Promise.resolve([]),
     ])
-      .then(([events, clubs, spotlight, rankings, albums]) => {
+      .then(([events, clubs, spotlight, rankings, albums, mine]) => {
         const upcoming = events
           .filter((e) => !isPast(e.eventDate) && !e.cancelled)
           .sort((a, b) => new Date(a.eventDate) - new Date(b.eventDate));
@@ -258,15 +338,17 @@ export default function Home() {
           .slice(0, 3)
           .filter((r) => byId.has(r.club.id))
           .map((r) => ({ ...byId.get(r.club.id), rank: r.rank, points: r.points }));
-        setData({ events, upcoming, clubs, topClubs, members, spotlight, albums });
+        setData({ events, upcoming, clubs, topClubs, members, spotlight, albums, myIds: new Set(mine.map((e) => e.id)) });
       })
       .catch((e) => setError(e.message));
-  }, []);
+  }, [user]);
 
   const now = useNow();
   const live = (data?.events ?? []).filter((e) => isLive(e, now));
   // Leave out events that have just started from "what's next".
   const upcoming = (data?.upcoming ?? []).filter((e) => new Date(e.eventDate).getTime() > now);
+  // Events you're already in don't need a nudge.
+  const chances = lastChances(upcoming, now, data?.myIds ?? new Set());
   const firstName = user?.name.split(/\s+/)[0];
   const [wallFilter, setWallFilter] = useState("all");
   const albums = data?.albums ?? [];
@@ -326,6 +408,8 @@ export default function Home() {
           />
         </div>
       </section>
+
+      {chances.length > 0 && <LastChance items={chances} now={now} />}
 
       {data?.clubs.length > 0 && <ClubStrip clubs={data.clubs} members={data.members} />}
 
