@@ -1721,15 +1721,6 @@ h1, h2, h3 { letter-spacing: -0.025em; }
 }
 .live-note .live-dot { margin-top: 0.45rem; flex: none; }
 
-/* Home band: a warm wash so it stands apart from the rest */
-.band-live {
-  background:
-    radial-gradient(520px 280px at 0% 0%, rgb(240 51 107 / 0.14), transparent 70%),
-    radial-gradient(520px 280px at 100% 100%, rgb(255 138 92 / 0.12), transparent 70%),
-    #fff7f8;
-  border-bottom: 1px solid rgb(240 51 107 / 0.15);
-}
-
 /* My space: the event the student is at right now */
 .ticket-live { border-color: rgb(240 51 107 / 0.4); box-shadow: 0 0 0 4px rgb(240 51 107 / 0.1), var(--shadow); }
 .ticket-live .ticket-stub { background: var(--live); color: #fff; border-left-color: rgb(255 255 255 / 0.5); }
@@ -1744,3 +1735,12 @@ h1, h2, h3 { letter-spacing: -0.025em; }
 .btn-live:hover:not(:disabled) { background: #d61f57; color: #fff; }
 .btn-live .live-dot { background: #fff; width: 8px; height: 8px; }
 .btn-live .live-dot::after { border-color: #fff; inset: -4px; }
+
+/* Home hero: an event that is happening now leads the floating cards */
+.float-card-media { position: relative; }
+.float-live-tag { position: absolute; top: 10px; left: 10px; }
+.float-card.float-live {
+  box-shadow: 0 0 0 3px rgb(240 51 107 / 0.85), 0 0 40px -6px rgb(240 51 107 / 0.7), 0 30px 60px -25px rgb(0 0 0 / 0.6);
+  z-index: 3;
+}
+.float-card.float-live .float-card-meta { color: var(--live); font-weight: 700; }

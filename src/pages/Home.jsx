@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
-import { LIVE_HOURS, formatShort, isLive, isPast } from "../utils";
+import { formatShort, isLive, isPast } from "../utils";
 import { useNow } from "../useNow";
 import Avatar from "../components/Avatar";
 import ClubCard from "../components/ClubCard";
@@ -88,7 +88,7 @@ function NextUp({ event }) {
 }
 
 /** Up to three real upcoming events, drawn as floating cards next to the headline. */
-function HeroCards({ events }) {
+function HeroCards({ events, liveIds = new Set() }) {
   if (events.length === 0) {
     return (
       <div className="hero-visual hero-visual-empty" aria-hidden="true">
@@ -104,22 +104,41 @@ function HeroCards({ events }) {
   return (
     <div className={`hero-visual cards-${events.length}`}>
       {events.map((event, i) => (
-        <Link key={event.id} to={`/events/${event.id}`} className={`float-card float-${i + 1}`}>
+        <Link
+          key={event.id}
+          to={`/events/${event.id}`}
+          className={`float-card float-${i + 1}${liveIds.has(event.id) ? " float-live" : ""}`}
+        >
           <span className="float-card-media">
             {event.imageId ? <img src={imageUrl(event.imageId)} alt="" /> : <span className="ecard-fallback" />}
+            {liveIds.has(event.id) && (
+              <span className="tag tag-live float-live-tag">
+                <span className="live-dot" aria-hidden="true" /> Live now
+              </span>
+            )}
           </span>
           <span className="float-card-body">
             <span className="float-card-club">{event.clubName}</span>
             <span className="float-card-title">{event.title}</span>
             <span className="float-card-meta">
-              <Icon name="calendar" size={14} /> {formatShort(event.eventDate)}
+              {liveIds.has(event.id) ? (
+                <>
+                  <Icon name="pin" size={14} /> Happening now · {event.venue}
+                </>
+              ) : (
+                <>
+                  <Icon name="calendar" size={14} /> {formatShort(event.eventDate)}
+                </>
+              )}
             </span>
           </span>
         </Link>
       ))}
-      <span className="float-chip float-badge" aria-hidden="true">
-        <Icon name="check" size={15} /> Registered!
-      </span>
+      {liveIds.size === 0 && (
+        <span className="float-chip float-badge" aria-hidden="true">
+          <Icon name="check" size={15} /> Registered!
+        </span>
+      )}
     </div>
   );
 }
@@ -200,7 +219,10 @@ export default function Home() {
             </div>
             {upcoming.length > 0 && <NextUp event={upcoming[0]} />}
           </div>
-          <HeroCards events={(data?.spotlight.length ? data.spotlight : upcoming).slice(0, 3)} />
+          <HeroCards
+            events={[...live, ...(data?.spotlight.length ? data.spotlight : upcoming).filter((e) => !isLive(e, now))].slice(0, 3)}
+            liveIds={new Set(live.map((e) => e.id))}
+          />
         </div>
       </section>
 
@@ -224,29 +246,6 @@ export default function Home() {
       )}
 
       <Notice>{error}</Notice>
-
-      {live.length > 0 && (
-        <section className="band band-live" aria-labelledby="happening-now">
-          <div className="band-inner">
-            <div className="section-head">
-              <div>
-                <span className="kicker kicker-live">
-                  <span className="live-dot" aria-hidden="true" /> Live on campus
-                </span>
-                <h2 id="happening-now" className="display-title">
-                  Happening now
-                </h2>
-              </div>
-              <span className="section-note">Started in the last {LIVE_HOURS} hours. Head over if you're nearby.</span>
-            </div>
-            <div className="ecard-grid">
-              {live.map((event) => (
-                <EventCard key={event.id} event={event} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
 
       {data?.spotlight.length > 0 && (
         <section className="band band-light" aria-labelledby="spotlight">
