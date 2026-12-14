@@ -5,7 +5,6 @@ import { useAuth } from "../auth-context";
 import { formatShort, isPast } from "../utils";
 import Avatar from "../components/Avatar";
 import ClubCard from "../components/ClubCard";
-import CountUp from "../components/CountUp";
 import EventCard from "../components/EventCard";
 import Icon from "../components/Icon";
 import Notice from "../components/Notice";
@@ -41,6 +40,49 @@ function WordCycle() {
       </span>
       <span className="sr-only">{WORDS.join(", ")}</span>
     </span>
+  );
+}
+
+/** Days, hours, minutes and seconds until a date, ticking every second. */
+function useCountdown(iso) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const left = Math.max(new Date(iso).getTime() - now, 0);
+  return [
+    ["days", Math.floor(left / 86400000)],
+    ["hrs", Math.floor(left / 3600000) % 24],
+    ["min", Math.floor(left / 60000) % 60],
+    ["sec", Math.floor(left / 1000) % 60],
+  ];
+}
+
+/** The soonest event, with a live countdown, where the hero used to show numbers. */
+function NextUp({ event }) {
+  const parts = useCountdown(event.eventDate);
+  return (
+    <Link to={`/events/${event.id}`} className="next-up">
+      <span className="next-up-media">
+        {event.imageId ? <img src={imageUrl(event.imageId)} alt="" /> : <span className="ecard-fallback" />}
+      </span>
+      <span className="next-up-text">
+        <span className="next-up-label">Next up · {event.clubName}</span>
+        <span className="next-up-title">{event.title}</span>
+        <span className="next-up-meta">
+          <Icon name="pin" size={13} /> {event.venue}
+        </span>
+      </span>
+      <span className="countdown" aria-label={`Starts ${formatShort(event.eventDate)}`}>
+        {parts.map(([unit, value]) => (
+          <span key={unit} className="countdown-part" aria-hidden="true">
+            <strong>{String(value).padStart(2, "0")}</strong>
+            <small>{unit}</small>
+          </span>
+        ))}
+      </span>
+    </Link>
   );
 }
 
@@ -94,15 +136,16 @@ export default function Home() {
       api.get("/clubs/rankings?period=month").catch(() => null),
     ])
       .then(([events, clubs, spotlight, rankings]) => {
-        const upcoming = events.filter((e) => !isPast(e.eventDate) && !e.cancelled);
-        const seats = upcoming.reduce((sum, e) => sum + (e.registrationOpen ? Math.max(e.capacity - e.registeredCount, 0) : 0), 0);
+        const upcoming = events
+          .filter((e) => !isPast(e.eventDate) && !e.cancelled)
+          .sort((a, b) => new Date(a.eventDate) - new Date(b.eventDate));
         const members = clubs.reduce((sum, c) => sum + c.memberCount, 0);
         const byId = new Map(clubs.map((c) => [c.id, c]));
         const topClubs = (rankings?.list ?? [])
           .slice(0, 3)
           .filter((r) => byId.has(r.club.id))
           .map((r) => ({ ...byId.get(r.club.id), rank: r.rank, points: r.points }));
-        setData({ upcoming, clubs, topClubs, seats, members, spotlight });
+        setData({ upcoming, clubs, topClubs, members, spotlight });
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -148,28 +191,7 @@ export default function Home() {
                 </Link>
               )}
             </div>
-            {data && (data.upcoming.length > 0 || data.clubs.length > 0) && (
-              <dl className="hero-stats">
-                <div>
-                  <dt>Upcoming events</dt>
-                  <dd>
-                    <CountUp value={data.upcoming.length} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Student clubs</dt>
-                  <dd>
-                    <CountUp value={data.clubs.length} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>Seats open now</dt>
-                  <dd>
-                    <CountUp value={data.seats} />
-                  </dd>
-                </div>
-              </dl>
-            )}
+            {data?.upcoming.length > 0 && <NextUp event={data.upcoming[0]} />}
           </div>
           <HeroCards events={(data?.spotlight.length ? data.spotlight : data?.upcoming ?? []).slice(0, 3)} />
         </div>

@@ -390,17 +390,6 @@ select.add-club { width: auto; padding: 0.25rem 0.5rem; font-size: 0.88rem; }
   margin-bottom: 1.1rem;
 }
 .hero-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.75rem; }
-.hero-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 2.5rem;
-  margin: 2.5rem 0 0;
-  padding-top: 1.5rem;
-  border-top: 1px solid rgb(255 255 255 / 0.2);
-}
-.hero-stats div { display: flex; flex-direction: column-reverse; }
-.hero-stats dt { font-size: 0.92rem; color: rgb(255 255 255 / 0.75); }
-.hero-stats dd { margin: 0; font-family: var(--font-head); font-weight: 800; font-size: 2rem; line-height: 1.1; }
 
 /* kept for any page still using the simple intro */
 .intro { max-width: 620px; margin-bottom: 3rem; }
@@ -1199,9 +1188,6 @@ h1, h2, h3 { letter-spacing: -0.025em; }
 @keyframes word-in { from { transform: translateY(80%); opacity: 0; filter: blur(6px); } to { transform: none; opacity: 1; filter: none; } }
 .hero-lead { color: rgb(255 255 255 / 0.74); font-size: 1.15rem; max-width: 48ch; margin: 0; }
 .home-hero .hero-actions { margin-top: 2rem; }
-.home-hero .hero-stats { border-top: 1px solid rgb(255 255 255 / 0.14); padding-top: 1.5rem; gap: 1rem 2.75rem; margin-top: 2.6rem; }
-.home-hero .hero-stats dd { font-size: 2.3rem; letter-spacing: -0.04em; }
-.home-hero .hero-stats dt { color: rgb(255 255 255 / 0.6); }
 
 .hero-visual { position: relative; height: 430px; animation: rise 1.1s var(--ease) 0.15s both; }
 .float-card {
@@ -1528,8 +1514,6 @@ h1, h2, h3 { letter-spacing: -0.025em; }
   .stat-tile { grid-template-columns: 1fr; padding: 0.85rem; }
   .stat-icon { display: none; }
   .stat-tile dt, .stat-tile dd { grid-column: 1; }
-  .home-hero .hero-stats { gap: 1rem 1.5rem; }
-  .home-hero .hero-stats dd { font-size: 1.8rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1663,5 +1647,34 @@ h1, h2, h3 { letter-spacing: -0.025em; }
   .band { padding-block: 3rem; }
 }
 @media (max-width: 760px) {
-  .hero-visual.cards-2 .float-badge { right: auto; left: 2%; bottom: 0; }
+  .hero-visual:not(.hero-visual-empty) .float-badge { right: auto; left: 2%; bottom: 0; }
+}
+
+/* ---------- hero: next event with a live countdown ---------- */
+.next-up {
+  display: flex; align-items: center; gap: 1rem; margin-top: 2.4rem; max-width: 560px; padding: 0.7rem 0.8rem 0.7rem 0.7rem;
+  border-radius: 20px; background: rgb(255 255 255 / 0.08); border: 1px solid rgb(255 255 255 / 0.16);
+  backdrop-filter: blur(14px); color: #fff; text-decoration: none;
+  transition: background-color 0.25s, border-color 0.25s, transform 0.3s var(--ease);
+}
+.next-up:hover { background: rgb(255 255 255 / 0.13); border-color: rgb(198 244 94 / 0.5); transform: translateY(-2px); }
+.next-up-media { flex: none; width: 64px; height: 64px; border-radius: 14px; overflow: hidden; background: var(--grad); }
+.next-up-media img, .next-up-media .ecard-fallback { width: 100%; height: 100%; object-fit: cover; display: block; font-size: 1.4rem; }
+.next-up-text { display: grid; gap: 0.1rem; min-width: 0; flex: 1; }
+.next-up-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next-up-title { font-family: var(--font-head); font-weight: 700; font-size: 1.08rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next-up-meta { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; color: rgb(255 255 255 / 0.65); white-space: nowrap; overflow: hidden; }
+.countdown { display: flex; gap: 0.35rem; flex: none; }
+.countdown-part {
+  display: grid; justify-items: center; min-width: 48px; padding: 0.4rem 0.3rem; border-radius: 12px;
+  background: rgb(12 10 29 / 0.55); border: 1px solid rgb(255 255 255 / 0.1);
+}
+.countdown-part strong { font-family: var(--font-head); font-size: 1.25rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.countdown-part small { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(255 255 255 / 0.55); margin-top: 0.2rem; }
+.countdown-part:last-child strong { color: var(--accent); }
+@media (max-width: 560px) {
+  .next-up { flex-wrap: wrap; }
+  .next-up-text { flex-basis: calc(100% - 80px); }
+  .countdown { width: 100%; }
+  .countdown-part { flex: 1; }
 }
