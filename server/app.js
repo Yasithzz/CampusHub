@@ -10,6 +10,7 @@ import adminRoutes from "./routes/admin.js";
 import imageRoutes from "./routes/images.js";
 import shareRoutes from "./routes/share.js";
 import albumRoutes from "./routes/albums.js";
+import ticketRoutes from "./routes/tickets.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -49,6 +50,7 @@ app.use("/api/me", meRoutes);
 app.use("/api/clubs", clubRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/albums", albumRoutes);
+app.use("/api/tickets", ticketRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/images", imageRoutes);
 app.use("/api/share", shareRoutes);

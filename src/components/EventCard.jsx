@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { imageUrl } from "../api";
-import { eventStatus, isLive, isOnNow, isPast, timeRange } from "../utils";
+import { eventStatus, fromPrice, isLive, isOnNow, isPast, lkr, timeRange } from "../utils";
 import Icon from "./Icon";
 
 /** An event as a card with its picture: used in grids on the home and events pages. */
@@ -40,6 +40,12 @@ export default function EventCard({ event, registered = false, children }) {
             </span>
           )}
           {event.postponedFrom && !event.cancelled && !past && !live && <span className="tag tag-postponed">Postponed</span>}
+          {event.ticketed && !past && !event.cancelled && (
+            <span className="tag tag-price">
+              <Icon name="ticket" size={13} /> {event.ticketTypes.length > 1 ? "From " : ""}
+              {lkr(fromPrice(event))}
+            </span>
+          )}
         </span>
       </Link>
       <div className="ecard-body">
@@ -71,7 +77,9 @@ export default function EventCard({ event, registered = false, children }) {
                     ? "Started"
                     : past
                       ? "Finished"
-                    : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
+                    : left === 0
+                      ? event.ticketed ? "Sold out" : "Full"
+                      : `${left} of ${event.capacity} ${event.ticketed ? "tickets" : "seats"} left`}
             </small>
           </div>
           {children && <div className="ecard-actions">{children}</div>}

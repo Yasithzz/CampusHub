@@ -10,6 +10,12 @@ const fieldSchema = new mongoose.Schema({
   options: [{ type: String, maxlength: 100 }],
 });
 
+// A kind of ticket sold for an event, e.g. "Single" or "Couple package", with its price in LKR.
+const ticketTypeSchema = new mongoose.Schema({
+  title: { type: String, required: true, trim: true, maxlength: 60 },
+  price: { type: Number, required: true, min: 1 },
+});
+
 const eventSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 150 },
@@ -37,7 +43,15 @@ const eventSchema = new mongoose.Schema(
     liveApprovedAt: { type: Date },
     liveApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     image: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
+    // More pictures of the event, shown on its page.
+    photos: [{ type: mongoose.Schema.Types.ObjectId, ref: "Image" }],
     fields: [fieldSchema],
+    // Ticketed events sell tickets instead of free registration. capacity is then the most
+    // tickets that can be sold, and seatsLeft the tickets still available.
+    ticketed: { type: Boolean, default: false },
+    ticketTypes: [ticketTypeSchema],
+    // People the club admins let scan tickets at the door, besides themselves.
+    scanners: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     club: { type: mongoose.Schema.Types.ObjectId, ref: "Club", required: true },
   },
   { timestamps: true }

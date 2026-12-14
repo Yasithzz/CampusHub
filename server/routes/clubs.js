@@ -1,6 +1,8 @@
 import { Router } from "express";
 import Album from "../models/Album.js";
 import Club from "../models/Club.js";
+import Order from "../models/Order.js";
+import Ticket from "../models/Ticket.js";
 import Event from "../models/Event.js";
 import Registration from "../models/Registration.js";
 import User from "../models/User.js";
@@ -306,12 +308,14 @@ router.delete(
   requireRole("SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     const club = await findClubOr404(req.params.id);
-    const events = await Event.find({ club: club._id }, { image: 1 }).lean();
+    const events = await Event.find({ club: club._id }, { image: 1, photos: 1 }).lean();
     const eventIds = events.map((e) => e._id);
     const people = [...club.admins, ...club.members];
     const albums = await Album.find({ club: club._id }, { "photos.image": 1 }).lean();
 
     await Registration.deleteMany({ event: { $in: eventIds } });
+    await Ticket.deleteMany({ event: { $in: eventIds } });
+    await Order.deleteMany({ event: { $in: eventIds } });
     await Event.deleteMany({ club: club._id });
     await Album.deleteMany({ club: club._id });
     // Other clubs' albums that mentioned these events keep their photos.
@@ -321,7 +325,7 @@ router.delete(
       club.coverImage,
       club.logo,
       ...club.gallery.map((g) => g.image),
-      ...events.map((e) => e.image),
+      ...events.flatMap((e) => [e.image, ...(e.photos ?? [])]),
       ...albums.flatMap((a) => a.photos.map((p) => p.image)),
     ]);
     for (const adminId of club.admins) await demoteIfNoClubs(adminId);

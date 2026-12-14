@@ -4,6 +4,8 @@ import Album from "../models/Album.js";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
 import Notification from "../models/Notification.js";
+import Order from "../models/Order.js";
+import Ticket from "../models/Ticket.js";
 import Registration from "../models/Registration.js";
 import User from "../models/User.js";
 import { assertCanManage, assertRunsClub, requireAuth, requireRole } from "../auth.js";
@@ -54,6 +56,17 @@ const toFields = (fields) =>
     required,
     options: type === "select" ? options : [],
   }));
+
+const toTicketTypes = (types) =>
+  types.map(({ id, title, price }) => ({ ...(id ? { _id: id } : {}), title, price }));
+
+/** The extra photos must be uploaded images. */
+async function assertImages(ids) {
+  for (const id of ids) await assertImage(id);
+}
+
+const fromPrice = (types) => Math.min(...types.map((t) => t.price));
+const lkr = (amount) => `LKR ${Number(amount).toLocaleString("en-LK", { maximumFractionDigits: 2 })}`;
 
 const emailCheck = z.string().email();
 
@@ -129,7 +142,10 @@ router.post(
   "/",
   requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
-    const { clubId, imageId, fields, registrationDeadline, ...data } = parse(eventSchema, req.body);
+    const { clubId, imageId, fields, registrationDeadline, photoIds, ticketed, ticketTypes, ...data } = parse(
+      eventSchema,
+      req.body
+    );
     const club = await findClubOr404(clubId);
     assertRunsClub(req.user, club);
     assertRunsEvents(club);
@@ -139,19 +155,26 @@ router.post(
     }
     if (!imageId) throw new HttpError(400, "Add an image for the event");
     await assertImage(imageId);
+    await assertImages(photoIds);
 
     const event = await Event.create({
       ...data,
       registrationDeadline: registrationDeadline ?? data.eventDate,
       image: imageId,
-      fields: toFields(fields),
+      photos: photoIds,
+      // Ticketed events sell tickets; they do not ask registration questions.
+      ticketed,
+      ticketTypes: ticketed ? toTicketTypes(ticketTypes) : [],
+      fields: ticketed ? [] : toFields(fields),
       club: club._id,
       seatsLeft: data.capacity,
     });
     await notifySafely(othersThan(club.members, req.user), {
       type: "new_event",
       title: `New event from ${club.name}: ${event.title}`,
-      body: `${formatWhen(event.eventDate)} at ${event.venue}. Registration closes ${formatWhen(event.registrationDeadline)}.`,
+      body: ticketed
+        ? `${formatWhen(event.eventDate)} at ${event.venue}. Tickets from ${lkr(fromPrice(ticketTypes))}.`
+        : `${formatWhen(event.eventDate)} at ${event.venue}. Registration closes ${formatWhen(event.registrationDeadline)}.`,
       link: `/events/${event._id}`,
     });
     res.status(201).json(eventDto(await withClub(event._id)));
@@ -166,14 +189,30 @@ router.put(
     assertRunsClub(req.user, await findClubOr404(String(event.club)));
     assertNotCancelled(event);
 
-    const { clubId, imageId, fields, registrationDeadline, endDate, ...data } = parse(eventSchema, req.body);
+    const { clubId, imageId, fields, registrationDeadline, endDate, photoIds, ticketed, ticketTypes, ...data } = parse(
+      eventSchema,
+      req.body
+    );
     const targetClub = await findClubOr404(clubId);
     assertRunsClub(req.user, targetClub);
     if (String(targetClub._id) !== String(event.club)) assertRunsEvents(targetClub);
 
     const registered = event.capacity - event.seatsLeft;
     if (data.capacity < registered) {
-      throw new HttpError(400, "Maximum registrations cannot be lower than the number of people already registered");
+      throw new HttpError(
+        400,
+        event.ticketed
+          ? "Maximum tickets cannot be lower than the tickets already sold"
+          : "Maximum registrations cannot be lower than the number of people already registered"
+      );
+    }
+    if (registered > 0 && ticketed !== Boolean(event.ticketed)) {
+      throw new HttpError(
+        400,
+        event.ticketed
+          ? "Tickets have already been sold, so this event keeps selling tickets"
+          : "People have already registered for free, so this event cannot start selling tickets"
+      );
     }
 
     const oldImage = event.image;
@@ -181,13 +220,19 @@ router.put(
       ...data,
       ...(endDate ? { endDate } : {}),
       registrationDeadline: registrationDeadline ?? data.eventDate,
-      fields: toFields(fields),
+      photos: photoIds,
+      ticketed,
+      ticketTypes: ticketed ? toTicketTypes(ticketTypes) : [],
+      fields: ticketed ? [] : toFields(fields),
       club: targetClub._id,
     };
     if (imageId && String(imageId) !== String(oldImage)) {
       await assertImage(imageId);
       changes.image = imageId;
     }
+    const kept = new Set(photoIds.map(String));
+    const oldPhotos = (event.photos ?? []).map(String);
+    await assertImages(photoIds.filter((id) => !oldPhotos.includes(String(id))));
 
     // Shift seatsLeft atomically, so registrations made while this runs are not overwritten.
     const change = data.capacity - event.capacity;
@@ -196,7 +241,7 @@ router.put(
       { $set: changes, $inc: { seatsLeft: change }, ...(endDate ? {} : { $unset: { endDate: 1 } }) }
     );
     if (!updated) throw new HttpError(409, "This event just changed. Please try again");
-    if (changes.image && oldImage) await deleteImages([oldImage]);
+    await deleteImages([changes.image && oldImage, ...oldPhotos.filter((id) => !kept.has(id))]);
 
     // Tell the people who registered when the time or place moves.
     const moved = [];
@@ -331,7 +376,9 @@ router.put(
     await notifySafely(othersThan(await registeredUsers(event._id), req.user), {
       type: "event_cancelled",
       title: `${event.title} was cancelled`,
-      body: `${club.name} cancelled the event planned for ${formatWhen(event.eventDate)}.${reason ? ` Reason: ${reason}` : ""}`,
+      body: `${club.name} cancelled the event planned for ${formatWhen(event.eventDate)}.${reason ? ` Reason: ${reason}` : ""}${
+        event.ticketed ? ` Contact ${club.name} about a refund for your tickets.` : ""
+      }`,
       link: `/events/${event._id}`,
     });
     res.json(eventDto(await withClub(event._id)));
@@ -406,8 +453,10 @@ router.delete(
       });
     }
     await Registration.deleteMany({ event: event._id });
+    await Ticket.deleteMany({ event: event._id });
+    await Order.deleteMany({ event: event._id });
     await event.deleteOne();
-    await deleteImages([event.image]);
+    await deleteImages([event.image, ...(event.photos ?? [])]);
     // Gallery photos from this event stay in the club gallery, just without the event link.
     await Club.updateOne(
       { _id: event.club },
@@ -427,6 +476,7 @@ router.post(
     if (req.user.role === "SUPER_ADMIN") throw new HttpError(403, "Super admin accounts do not register for events");
     const event = await findEventOr404(req.params.id);
     if (event.cancelled) throw new HttpError(400, "This event was cancelled");
+    if (event.ticketed) throw new HttpError(400, "This event sells tickets. Buy a ticket to go");
     const now = Date.now();
     if (event.eventDate.getTime() < now) {
       throw new HttpError(400, "This event has already started");
@@ -490,6 +540,9 @@ router.delete(
   requireAuth,
   asyncHandler(async (req, res) => {
     const event = await findEventOr404(req.params.id);
+    if (event.ticketed) {
+      throw new HttpError(400, "Tickets cannot be returned here. Contact the club if you can no longer go");
+    }
     const removed = await Registration.findOneAndDelete({ event: event._id, user: req.user._id });
     if (!removed) throw new HttpError(404, "You are not registered for this event");
     await Event.updateOne({ _id: event._id }, { $inc: { seatsLeft: 1 } });

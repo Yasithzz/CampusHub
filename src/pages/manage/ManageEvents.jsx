@@ -185,14 +185,12 @@ export default function ManageEvents({ club, notify, oversee = false }) {
     if (event.cancelled) {
       return (
         <>
-          <Link to={`/manage/events/${event.id}/registrations`} className="btn btn-ghost btn-small">
-            Registrations ({event.registeredCount})
-          </Link>
+          <PeopleLink event={event} />
           <button
             type="button"
             className="btn btn-danger btn-small"
             onClick={() =>
-              window.confirm(`Delete "${event.title}" for good? Its registrations will be deleted too.`) &&
+              window.confirm(`Delete "${event.title}" for good? Its ${event.ticketed ? "sold tickets" : "registrations"} will be deleted too.`) &&
               run(() => api.del(`/events/${event.id}`), "Event deleted.")
             }
           >
@@ -204,9 +202,7 @@ export default function ManageEvents({ club, notify, oversee = false }) {
     if (oversee) {
       return (
         <>
-          <Link to={`/manage/events/${event.id}/registrations`} className="btn btn-ghost btn-small">
-            Registrations ({event.registeredCount})
-          </Link>
+          <PeopleLink event={event} />
           <button
             type="button"
             className="btn btn-danger btn-small"
@@ -260,9 +256,7 @@ export default function ManageEvents({ club, notify, oversee = false }) {
     }
     return (
       <>
-        <Link to={`/manage/events/${event.id}/registrations`} className="btn btn-ghost btn-small">
-          Registrations ({event.registeredCount})
-        </Link>
+        <PeopleLink event={event} />
         <button type="button" className="btn btn-ghost btn-small" onClick={() => setEditing(event)}>
           Edit
         </button>
@@ -343,7 +337,7 @@ export default function ManageEvents({ club, notify, oversee = false }) {
           onClick={() =>
             window.confirm(
               finished
-                ? `Delete "${event.title}"? Its registrations will be deleted too. This cannot be undone.`
+                ? `Delete "${event.title}"? Its ${event.ticketed ? "sold tickets" : "registrations"} will be deleted too. This cannot be undone.`
                 : `Delete "${event.title}" completely? Registered students are told, and its registrations are deleted. To keep it on the site marked "Cancelled", use "Cancel event" instead.`
             ) &&
             run(() => api.del(`/events/${event.id}`), "Event deleted.")
@@ -410,5 +404,18 @@ export default function ManageEvents({ club, notify, oversee = false }) {
         </>
       )}
     </>
+  );
+}
+
+/** Ticketed events show their ticket sales; free ones the people who registered. */
+function PeopleLink({ event }) {
+  return event.ticketed ? (
+    <Link to={`/manage/events/${event.id}/tickets`} className="btn btn-ghost btn-small">
+      Tickets ({event.registeredCount})
+    </Link>
+  ) : (
+    <Link to={`/manage/events/${event.id}/registrations`} className="btn btn-ghost btn-small">
+      Registrations ({event.registeredCount})
+    </Link>
   );
 }

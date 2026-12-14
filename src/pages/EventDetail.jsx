@@ -4,9 +4,10 @@ import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
 import { useNow } from "../useNow";
-import { canManageClub, endOf, formatDate, formatShort, formatTime, isLive, isOnNow, isPast, startedAgo, timeRange } from "../utils";
+import { canManageClub, endOf, formatDate, formatShort, formatTime, fromPrice, isLive, isOnNow, isPast, lkr, startedAgo, timeRange } from "../utils";
 import Gallery from "../components/Gallery";
 import AlbumCard from "../components/AlbumCard";
+import BuyTickets from "../components/BuyTickets";
 import Notice from "../components/Notice";
 import StudentIdInput from "../components/StudentIdInput";
 import ShareButton from "../components/ShareButton";
@@ -67,12 +68,20 @@ export default function EventDetail() {
 
   const loader = useCallback(async () => {
     const event = await api.get(`/events/${id}`);
-    const [club, mine, albums] = await Promise.all([
+    const student = user && user.role !== "SUPER_ADMIN";
+    const [club, mine, albums, tickets] = await Promise.all([
       api.get(`/clubs/${event.clubId}`),
-      user && user.role !== "SUPER_ADMIN" ? api.get("/me/events") : Promise.resolve([]),
+      student ? api.get("/me/events") : Promise.resolve([]),
       api.get(`/albums?eventId=${id}`).catch(() => []),
+      student && event.ticketed ? api.get("/tickets/mine") : Promise.resolve([]),
     ]);
-    return { event, club, albums, registered: mine.some((e) => e.id === id) };
+    return {
+      event,
+      club,
+      albums,
+      registered: mine.some((e) => e.id === id),
+      myTickets: tickets.filter((t) => t.eventId === id),
+    };
   }, [id, user]);
   const { data, error: loadError, reload } = useLoad(loader);
   useNow(); // re-check every half minute whether the event has started
@@ -95,7 +104,11 @@ export default function EventDetail() {
     );
   }
 
-  const { event, club, albums, registered } = data;
+  const { event, club, albums, registered, myTickets } = data;
+  const ticketed = event.ticketed;
+  const canScan =
+    ticketed && user && (user.role === "SUPER_ADMIN" || (club.adminIds ?? []).includes(user.id) || event.scannerIds.includes(user.id));
+  const extraPhotos = event.photoIds.map((imageId) => ({ id: imageId, imageId, caption: "" }));
   const live = isLive(event);
   const onNow = isOnNow(event);
   // Only the club's own admins approve showing it as "Happening now".
@@ -180,7 +193,7 @@ export default function EventDetail() {
         <span className="live-dot" aria-hidden="true" />
         <span>
           <strong>Happening now</strong> at {event.venue} until {formatTime(endOf(event).toISOString())}.
-          {registered ? " You're registered: have your student ID ready." : ""}
+          {registered ? (ticketed ? " Have your ticket's QR code ready." : " You're registered: have your student ID ready.") : ""}
         </span>
       </p>
     );
@@ -191,7 +204,9 @@ export default function EventDetail() {
   } else if (!user) {
     box = (
       <>
-        <p className="box-note">Create a free account or log in to register for this event.</p>
+        <p className="box-note">
+          {ticketed ? "Log in or create a free account to buy tickets." : "Create a free account or log in to register for this event."}
+        </p>
         <div className="box-actions">
           <Link to="/register" state={{ from: location.pathname }} className="btn btn-primary btn-block">
             Create an account
@@ -200,6 +215,39 @@ export default function EventDetail() {
             Log in
           </Link>
         </div>
+      </>
+    );
+  } else if (ticketed && user.role === "SUPER_ADMIN") {
+    box = (
+      <p className="box-note">
+        Super admin accounts do not buy tickets. {event.registeredCount} of {event.capacity} tickets are sold or being paid for.
+      </p>
+    );
+  } else if (ticketed) {
+    const open = left > 0 && event.registrationOpen;
+    box = (
+      <>
+        {myTickets.length > 0 && (
+          <div className="my-tickets-note">
+            <p className="box-ok">
+              🎟 You have {myTickets.length} {myTickets.length === 1 ? "ticket" : "tickets"} for this event.
+            </p>
+            <Link to="/tickets" className="btn btn-ghost btn-block">
+              Show my {myTickets.length === 1 ? "ticket" : "tickets"}
+            </Link>
+          </div>
+        )}
+        {left === 0 ? (
+          <p className="box-note">Sold out. Tickets held by people who don't finish paying go back on sale, so check again soon.</p>
+        ) : !event.registrationOpen ? (
+          <p className="box-note">Ticket sales for this event have closed.</p>
+        ) : null}
+        {open && (
+          <>
+            {myTickets.length > 0 && <p className="box-intro">Buy more tickets</p>}
+            <BuyTickets event={event} onError={setActionError} />
+          </>
+        )}
       </>
     );
   } else if (user.role === "SUPER_ADMIN") {
@@ -291,17 +339,36 @@ export default function EventDetail() {
                 </span>
               </div>
             )}
-            {canManageClub(user, club) && (
-              <p>
-                <Link to={`/manage?club=${club.id}`} className="btn btn-ghost btn-small">
-                  {user.role === "SUPER_ADMIN" ? "View in club management" : "Manage this event"}
-                </Link>
+            {(canManageClub(user, club) || canScan) && (
+              <p className="detail-tools">
+                {canManageClub(user, club) && (
+                  <Link to={`/manage?club=${club.id}`} className="btn btn-ghost btn-small">
+                    {user.role === "SUPER_ADMIN" ? "View in club management" : "Manage this event"}
+                  </Link>
+                )}
+                {canManageClub(user, club) && ticketed && (
+                  <Link to={`/manage/events/${event.id}/tickets`} className="btn btn-ghost btn-small">
+                    Ticket sales
+                  </Link>
+                )}
+                {canScan && !past && !event.cancelled && (
+                  <Link to={`/scan/${event.id}`} className="btn btn-primary btn-small">
+                    Scan tickets
+                  </Link>
+                )}
               </p>
             )}
             {event.description ? (
               <p className="detail-desc">{event.description}</p>
             ) : (
               <p className="muted">No description yet.</p>
+            )}
+
+            {extraPhotos.length > 0 && (
+              <section className="section">
+                <h2 className="section-title">Photos</h2>
+                <Gallery photos={extraPhotos} showEvent={false} />
+              </section>
             )}
 
             {photos.length > 0 && (
@@ -338,20 +405,30 @@ export default function EventDetail() {
                   <dt>Venue</dt>
                   <dd>{event.venue}</dd>
                 </div>
+                {ticketed && (
+                  <div>
+                    <dt>Tickets</dt>
+                    <dd>
+                      {event.ticketTypes.length === 1 ? lkr(event.ticketTypes[0].price) : `From ${lkr(fromPrice(event))}`}
+                    </dd>
+                  </div>
+                )}
                 <div>
-                  <dt>Seats</dt>
+                  <dt>{ticketed ? "Available" : "Seats"}</dt>
                   <dd>
-                    {left} of {event.capacity} left
+                    {left} of {event.capacity} {ticketed ? "tickets " : ""}left
                   </dd>
                 </div>
                 {!past && !event.cancelled && (
                   <div>
-                    <dt>Registration</dt>
+                    <dt>{ticketed ? "Ticket sales" : "Registration"}</dt>
                     <dd>
                       {event.registrationOpen
                         ? `Open until ${formatShort(event.registrationDeadline)}`
                         : left === 0
-                          ? "Closed: the event is full"
+                          ? ticketed
+                            ? "Sold out"
+                            : "Closed: the event is full"
                           : "Closed"}
                     </dd>
                   </div>
@@ -365,7 +442,7 @@ export default function EventDetail() {
                   <p className="share-label">Tell your friends</p>
                   <ShareButton
                     title={event.title}
-                    text={`${event.title} by ${event.clubName}, ${formatShort(event.eventDate)} at ${event.venue}. Register on CampusHub:`}
+                    text={`${event.title} by ${event.clubName}, ${formatShort(event.eventDate)} at ${event.venue}. ${ticketed ? "Get tickets" : "Register"} on CampusHub:`}
                     path={`/events/${event.id}`}
                   />
                 </>

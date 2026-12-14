@@ -50,10 +50,12 @@ export default function EventRow({ event, children }) {
             <span className={percent >= 85 ? "hot" : ""} style={{ width: `${percent}%` }} />
           </div>
           <small>
-            {event.cancelled ? "Cancelled" : live ? "Happening now" : started ? "Started" : past ? "Finished" : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
+            {event.cancelled ? "Cancelled" : live ? "Happening now" : started ? "Started" : past ? "Finished" : left === 0 ? (event.ticketed ? "Sold out" : "Full") : `${left} of ${event.capacity} ${event.ticketed ? "tickets" : "seats"} left`}
           </small>
           {!past && !live && event.registrationOpen && (
-            <small className="seats-deadline">Registration closes {formatShort(event.registrationDeadline)}</small>
+            <small className="seats-deadline">
+              {event.ticketed ? "Ticket sales close" : "Registration closes"} {formatShort(event.registrationDeadline)}
+            </small>
           )}
         </div>
         {children && <div className="event-actions">{children}</div>}

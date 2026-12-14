@@ -22,6 +22,8 @@ const ICONS = {
   member_removed: "−",
   join_request: "?",
   new_album: "▣",
+  ticket_purchased: "🎟",
+  scanner_added: "⌗",
   join_approved: "✓",
   join_declined: "✕",
   role_changed: "★",

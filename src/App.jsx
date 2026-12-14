@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -14,9 +14,15 @@ import AdminUsers from "./pages/AdminUsers";
 import EventDetail from "./pages/EventDetail";
 import ClubDetail from "./pages/ClubDetail";
 import AlbumDetail from "./pages/AlbumDetail";
+import MyTickets from "./pages/tickets/MyTickets";
+import OrderStatus from "./pages/tickets/OrderStatus";
+import TicketSales from "./pages/tickets/TicketSales";
 import EventRegistrations from "./pages/EventRegistrations";
 import Settings from "./pages/Settings";
 import Rankings from "./pages/Rankings";
+
+// The scanner carries a QR decoder, so it loads only when someone opens it.
+const ScanTickets = lazy(() => import("./pages/tickets/ScanTickets"));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -63,6 +69,40 @@ export default function App() {
             element={
               <ProtectedRoute roles={["CLUB_ADMIN", "SUPER_ADMIN"]}>
                 <Manage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/tickets"
+            element={
+              <ProtectedRoute>
+                <MyTickets />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/orders/:id"
+            element={
+              <ProtectedRoute>
+                <OrderStatus />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/scan/:id"
+            element={
+              <ProtectedRoute>
+                <Suspense fallback={<p className="empty">Loading the scanner…</p>}>
+                  <ScanTickets />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manage/events/:id/tickets"
+            element={
+              <ProtectedRoute roles={["CLUB_ADMIN", "SUPER_ADMIN"]}>
+                <TicketSales />
               </ProtectedRoute>
             }
           />

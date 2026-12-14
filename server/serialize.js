@@ -107,6 +107,10 @@ export const eventDto = (event) => ({
   imageId: idOrNull(event.image),
   featured: Boolean(event.featured),
   fields: (event.fields ?? []).map(fieldDto),
+  photoIds: (event.photos ?? []).map(String),
+  ticketed: Boolean(event.ticketed),
+  ticketTypes: (event.ticketTypes ?? []).map((t) => ({ id: String(t._id), title: t.title, price: t.price })),
+  scannerIds: (event.scanners ?? []).map(idOf),
   clubId: idOf(event.club),
   clubName: event.club?.name ?? "",
 });
@@ -147,4 +151,46 @@ export const albumSummaryDto = (album) => {
 export const albumDto = (album) => ({
   ...albumSummaryDto(album),
   photos: (album.photos ?? []).map((p) => ({ id: String(p._id), imageId: String(p.image), caption: p.caption || "" })),
+});
+
+/** A ticket with the event it is for, for the person who holds it. */
+export const ticketDto = (ticket) => {
+  const event = ticket.event && typeof ticket.event === "object" && ticket.event.title ? ticket.event : null;
+  return {
+    id: String(ticket._id),
+    code: ticket.code,
+    typeTitle: ticket.typeTitle,
+    price: ticket.price,
+    status: ticket.status,
+    usedAt: ticket.usedAt ? iso(ticket.usedAt) : null,
+    orderId: idOf(ticket.order),
+    eventId: event ? String(event._id) : idOf(ticket.event),
+    event: event
+      ? {
+          id: String(event._id),
+          title: event.title,
+          eventDate: iso(event.eventDate),
+          endDate: event.endDate ? iso(event.endDate) : null,
+          venue: event.venue,
+          imageId: idOrNull(event.image),
+          cancelled: Boolean(event.cancelled),
+          clubName: event.club?.name ?? "",
+        }
+      : null,
+    createdAt: iso(ticket.createdAt ?? Date.now()),
+  };
+};
+
+export const orderDto = (order, tickets = []) => ({
+  id: String(order._id),
+  status: order.status,
+  items: order.items.map((i) => ({ typeId: String(i.type), title: i.title, price: i.price, quantity: i.quantity })),
+  quantity: order.quantity,
+  amount: order.amount,
+  currency: order.currency,
+  method: order.method || "",
+  expiresAt: iso(order.expiresAt),
+  paidAt: order.paidAt ? iso(order.paidAt) : null,
+  eventId: idOf(order.event),
+  tickets: tickets.map(ticketDto),
 });

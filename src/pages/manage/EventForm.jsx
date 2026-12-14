@@ -1,5 +1,8 @@
 import { useState } from "react";
+import { imageUrl } from "../../api";
+import { uploadImage } from "../../images";
 import { formatShort, toInputValue } from "../../utils";
+import Icon from "../../components/Icon";
 import ImageInput from "../../components/ImageInput";
 import Notice from "../../components/Notice";
 import FieldBuilder from "./FieldBuilder";
@@ -14,6 +17,11 @@ const fromEvent = (event) => ({
   venue: event?.venue ?? "",
   capacity: event?.capacity ?? 50,
   registrationDeadline: event?.id ? toInputValue(event.registrationDeadline) : "",
+  photoIds: event?.photoIds ?? [],
+  ticketed: Boolean(event?.ticketed),
+  ticketTypes: event?.ticketTypes?.length
+    ? event.ticketTypes.map((t) => ({ key: newKey(), id: t.id, title: t.title, price: String(t.price) }))
+    : [{ key: newKey(), title: "Single", price: "" }],
   fields: (event?.fields ?? []).map((f) => ({
     key: newKey(),
     id: f.id,
@@ -25,12 +33,37 @@ const fromEvent = (event) => ({
 });
 
 const toIso = (local) => (local ? new Date(local).toISOString() : null);
+const MAX_PHOTOS = 8;
+const MAX_TICKET_TYPES = 6;
 
 export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuestions }) {
   const [values, setValues] = useState(() => fromEvent(event));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const set = (key) => (e) => setValues({ ...values, [key]: e.target.value });
+  const sold = event?.id ? event.registeredCount : 0;
+
+  const addPhotos = async (e) => {
+    const files = [...(e.target.files ?? [])].slice(0, MAX_PHOTOS - values.photoIds.length);
+    e.target.value = "";
+    if (files.length === 0) return;
+    setUploading(true);
+    setError("");
+    try {
+      for (const file of files) {
+        const id = await uploadImage(file);
+        setValues((v) => ({ ...v, photoIds: [...v.photoIds, id].slice(0, MAX_PHOTOS) }));
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const setType = (key, changes) =>
+    setValues((v) => ({ ...v, ticketTypes: v.ticketTypes.map((t) => (t.key === key ? { ...t, ...changes } : t)) }));
 
   const submit = async (e) => {
     e.preventDefault();
@@ -58,6 +91,17 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
       setError("The registration closing time has already passed. Choose a later time, or leave it empty.");
       return;
     }
+    if (values.ticketed) {
+      if (values.ticketTypes.length === 0) {
+        setError("Add at least one ticket type with its price.");
+        return;
+      }
+      const bad = values.ticketTypes.find((t) => !t.title.trim() || !(Number(t.price) >= 1));
+      if (bad) {
+        setError(!bad.title.trim() ? "Give each ticket type a name, e.g. Single or Couple package." : `Enter a price of at least LKR 1 for "${bad.title}".`);
+        return;
+      }
+    }
     setBusy(true);
     setError("");
     try {
@@ -70,7 +114,12 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
         venue: values.venue,
         capacity: Number(values.capacity),
         registrationDeadline: toIso(values.registrationDeadline),
-        fields: values.fields.map((f) => ({
+        photoIds: values.photoIds,
+        ticketed: values.ticketed,
+        ticketTypes: values.ticketed
+          ? values.ticketTypes.map((t) => ({ ...(t.id ? { id: t.id } : {}), title: t.title.trim(), price: Number(t.price) }))
+          : [],
+        fields: (values.ticketed ? [] : values.fields).map((f) => ({
           ...(f.id ? { id: f.id } : {}),
           label: f.label,
           type: f.type,
@@ -146,42 +195,175 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
         </label>
       </div>
 
+      <div className="form-full">
+        <div className="field">
+          <span>More photos (optional)</span>
+          <ul className="photo-strip">
+            {values.photoIds.map((id) => (
+              <li key={id}>
+                <img src={imageUrl(id)} alt="" />
+                <button
+                  type="button"
+                  className="photo-remove"
+                  aria-label="Remove this photo"
+                  onClick={() => setValues((v) => ({ ...v, photoIds: v.photoIds.filter((p) => p !== id) }))}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+            {values.photoIds.length < MAX_PHOTOS && (
+              <li>
+                <label className={`photo-add${uploading ? " is-busy" : ""}`}>
+                  <Icon name="images" size={22} />
+                  <span>{uploading ? "Uploading…" : "Add photos"}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    disabled={uploading}
+                    onChange={addPhotos}
+                    className="visually-hidden"
+                  />
+                </label>
+              </li>
+            )}
+          </ul>
+          <small className="hint">
+            Up to {MAX_PHOTOS} more pictures for the event page: the venue, performers, last year's event…
+          </small>
+        </div>
+      </div>
+
+      <fieldset className="form-full kind-pick">
+        <legend>How do students get in?</legend>
+        <div className="kind-options">
+          {[
+            [false, "Free registration", "Students register for free and can answer your questions.", "check"],
+            [true, "Sell tickets", "Students buy tickets online and show a QR code at the door.", "ticket"],
+          ].map(([ticketed, label, text, icon]) => (
+            <label key={label} className={values.ticketed === ticketed ? "kind-option chosen" : "kind-option"}>
+              <input
+                type="radio"
+                name="ticketed"
+                checked={values.ticketed === ticketed}
+                disabled={sold > 0 && Boolean(event?.ticketed) !== ticketed}
+                onChange={() => setValues((v) => ({ ...v, ticketed }))}
+              />
+              <span className="kind-icon" aria-hidden="true">
+                <Icon name={icon} size={22} />
+              </span>
+              <span className="kind-text">
+                <strong>{label}</strong>
+                <small>{text}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+        {sold > 0 && (
+          <small className="hint block">
+            {event.ticketed ? `${sold} tickets are already sold, so this event keeps selling tickets.` : `${sold} people already registered, so this event stays free.`}
+          </small>
+        )}
+      </fieldset>
+
+      {values.ticketed && (
+        <div className="form-full ticket-types">
+          <div className="ticket-types-head">
+            <span>Ticket types and prices</span>
+            <small className="hint">For example: Single LKR 1,500 · Couple package LKR 2,500</small>
+          </div>
+          {values.ticketTypes.map((t, i) => (
+            <div key={t.key} className="ticket-type-row">
+              <label className="field">
+                <span className="sr-only">Ticket {i + 1} name</span>
+                <input
+                  maxLength={60}
+                  placeholder="Ticket name, e.g. Couple package"
+                  value={t.title}
+                  onChange={(e) => setType(t.key, { title: e.target.value })}
+                />
+              </label>
+              <label className="field price-field">
+                <span className="sr-only">Ticket {i + 1} price</span>
+                <span className="price-prefix" aria-hidden="true">LKR</span>
+                <input
+                  type="number"
+                  min={1}
+                  step="0.01"
+                  inputMode="decimal"
+                  placeholder="Price"
+                  value={t.price}
+                  onChange={(e) => setType(t.key, { price: e.target.value })}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                disabled={values.ticketTypes.length === 1}
+                onClick={() => setValues((v) => ({ ...v, ticketTypes: v.ticketTypes.filter((x) => x.key !== t.key) }))}
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+          {values.ticketTypes.length < MAX_TICKET_TYPES && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              onClick={() => setValues((v) => ({ ...v, ticketTypes: [...v.ticketTypes, { key: newKey(), title: "", price: "" }] }))}
+            >
+              + Add ticket type
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="form-full field-row two">
         <label className="field">
           <span>Venue</span>
           <input required maxLength={150} value={values.venue} onChange={set("venue")} />
         </label>
         <label className="field">
-          <span>Maximum registrations</span>
-          <input type="number" min={1} max={100000} required value={values.capacity} onChange={set("capacity")} />
+          <span>{values.ticketed ? "Maximum tickets" : "Maximum registrations"}</span>
+          <input type="number" min={Math.max(1, sold)} max={100000} required value={values.capacity} onChange={set("capacity")} />
+          {values.ticketed && (
+            <small className="hint">
+              {Math.max(Number(values.capacity) - sold, 0)} available{sold > 0 ? `, ${sold} sold` : ""}. A couple package counts as one ticket.
+            </small>
+          )}
         </label>
       </div>
 
       <div className="form-full">
         <label className="field deadline-field">
-          <span>Registration closes</span>
+          <span>{values.ticketed ? "Ticket sales close" : "Registration closes"}</span>
           <input
             type="datetime-local"
             max={values.eventDate || undefined}
             value={values.registrationDeadline}
             onChange={set("registrationDeadline")}
           />
-          <small className="hint">Optional. Leave empty to keep registration open until the event starts.</small>
+          <small className="hint">
+            Optional. Leave empty to keep {values.ticketed ? "selling tickets" : "registration open"} until the event starts.
+          </small>
         </label>
       </div>
 
-      <div className="form-full">
-        <FieldBuilder
-          fields={values.fields}
-          pastQuestions={pastQuestions}
-          onChange={(fields) => setValues((v) => ({ ...v, fields }))}
-        />
-      </div>
+      {!values.ticketed && (
+        <div className="form-full">
+          <FieldBuilder
+            fields={values.fields}
+            pastQuestions={pastQuestions}
+            onChange={(fields) => setValues((v) => ({ ...v, fields }))}
+          />
+        </div>
+      )}
 
       <div className="form-full">
         <Notice>{error}</Notice>
         <div className="form-actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy || uploading}>
             {busy ? "Saving…" : event?.id ? "Save changes" : "Create event"}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onCancel}>

@@ -94,6 +94,15 @@ git push -u origin main
    - `JWT_SECRET` = a long random string (for example the output of `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
 4. Click **Deploy**. When it finishes, open the `.vercel.app` URL and log in with your admin account.
 
+### 5. Ticket payments (PayHere sandbox)
+Events can sell tickets. To take (test) payments:
+1. Sign up at https://sandbox.payhere.lk (free; no real money moves).
+2. **Settings → Domains & Credentials → Add Domain/App**: enter your Vercel domain (for example `campus-hub-self-three.vercel.app`). Copy the **Merchant ID** and the **Merchant Secret** shown for it.
+3. In Vercel **Environment Variables** add `PAYHERE_MERCHANT_ID` and `PAYHERE_MERCHANT_SECRET`, then redeploy.
+4. Buy a ticket and pay with one of the test card numbers listed in PayHere's sandbox documentation.
+
+PayHere tells the site about each payment at `/api/tickets/payhere/notify`, so payments only complete on the deployed site, not on `localhost`. Locally, without these settings, the order page shows a **test payment** button instead.
+
 Every `git push` to `main` redeploys automatically.
 
 ### Troubleshooting

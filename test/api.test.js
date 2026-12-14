@@ -21,6 +21,8 @@ const { default: Club } = await import("../server/models/Club.js");
 const { default: Notification } = await import("../server/models/Notification.js");
 const { default: Event } = await import("../server/models/Event.js");
 const { default: Registration } = await import("../server/models/Registration.js");
+const { default: Order } = await import("../server/models/Order.js");
+const { default: Ticket } = await import("../server/models/Ticket.js");
 
 let server;
 let base;
@@ -1233,6 +1235,188 @@ describe("CampusHub API", () => {
     assert.equal((await call("DELETE", `/api/clubs/${club.id}`, { token: ctx.root })).status, 204);
     assert.equal((await call("GET", `/api/albums/${album.id}`)).status, 404);
     assert.equal((await fetch(`${base}/api/images/${photos[0].imageId}`)).status, 404);
+  });
+
+  it("ticketed events sell tickets through checkout, and tickets are checked once at the door", async () => {
+    const photo = (await uploadImage(ctx.admin1)).data.id;
+    const body = {
+      title: "Music Night",
+      eventDate: futureDate(6),
+      venue: "Open Air Theatre",
+      capacity: 5,
+      imageId: (await uploadImage(ctx.admin1)).data.id,
+      photoIds: [photo],
+      clubId: ctx.club.id,
+      ticketed: true,
+      ticketTypes: [
+        { title: "Single", price: 1500 },
+        { title: "Couple package", price: 2500.5 },
+      ],
+    };
+    const noTypes = await call("POST", "/api/events", { token: ctx.admin1, body: { ...body, ticketTypes: [] } });
+    assert.equal(noTypes.status, 400);
+    assert.match(noTypes.data.message, /at least one ticket type/);
+    const created = await call("POST", "/api/events", { token: ctx.admin1, body });
+    assert.equal(created.status, 201, created.data?.message);
+    const event = created.data;
+    assert.equal(event.ticketed, true);
+    assert.deepEqual(event.photoIds, [photo]);
+    const [single, couple] = event.ticketTypes;
+    assert.equal(couple.price, 2500.5);
+
+    // Free registration is not how you get in.
+    const register = await call("POST", `/api/events/${event.id}/register`, { token: ctx.nimal.token, body: { studentId: "IT21000001" } });
+    assert.equal(register.status, 400);
+
+    const checkout = (token, items, phone = "0771234567") =>
+      call("POST", "/api/tickets/checkout", { token, body: { eventId: event.id, items, phone } });
+    assert.equal((await checkout(ctx.root, [{ typeId: single.id, quantity: 1 }])).status, 403, "super admins do not buy");
+    assert.equal((await checkout(ctx.nimal.token, [{ typeId: single.id, quantity: 6 }])).status, 409, "only 5 tickets");
+    assert.equal((await checkout(ctx.nimal.token, [{ typeId: single.id, quantity: 1 }], "abc")).status, 400, "phone checked");
+
+    // Nimal holds 3 tickets; no gateway is set up in tests, so a test payment stands in.
+    const started = await checkout(ctx.nimal.token, [
+      { typeId: single.id, quantity: 1 },
+      { typeId: couple.id, quantity: 2 },
+    ]);
+    assert.equal(started.status, 201);
+    assert.equal(started.data.demo, true);
+    const orderId = started.data.orderId;
+    assert.equal((await call("GET", `/api/events/${event.id}`)).data.registeredCount, 3, "held while paying");
+    assert.equal((await checkout(ctx.kasun.token, [{ typeId: single.id, quantity: 3 }])).status, 409, "only 2 left");
+    assert.equal((await call("GET", `/api/tickets/orders/${orderId}`, { token: ctx.kasun.token })).status, 404, "not their order");
+
+    const paid = await call("POST", `/api/tickets/orders/${orderId}/demo-pay`, { token: ctx.nimal.token });
+    assert.equal(paid.status, 200);
+    assert.equal(paid.data.status, "paid");
+    assert.equal(paid.data.amount, 6501);
+    assert.equal(paid.data.tickets.length, 3);
+    assert.match(paid.data.tickets[0].code, /^[A-Z2-9]{20}$/);
+    assert.equal((await call("POST", `/api/tickets/orders/${orderId}/demo-pay`, { token: ctx.nimal.token })).status, 400, "paid once");
+    const mine = (await call("GET", "/api/tickets/mine", { token: ctx.nimal.token })).data;
+    assert.equal(mine.filter((t) => t.eventId === event.id).length, 3);
+    const receipt = (await call("GET", "/api/me/notifications", { token: ctx.nimal.token })).data.list[0];
+    assert.equal(receipt.type, "ticket_purchased");
+    const nimalId = (await call("GET", "/api/me", { token: ctx.nimal.token })).data.id;
+    assert.ok(await Registration.exists({ event: event.id, user: nimalId }), "ticket holders count as going");
+    assert.equal((await call("DELETE", `/api/events/${event.id}/register`, { token: ctx.nimal.token })).status, 400, "tickets are not returned here");
+
+    // Unpaid orders give their tickets back: cancelled, or once the hold runs out.
+    const kasunOrder = (await checkout(ctx.kasun.token, [{ typeId: single.id, quantity: 2 }])).data.orderId;
+    assert.equal((await call("GET", `/api/events/${event.id}`)).data.registeredCount, 5);
+    const cancelled = await call("POST", `/api/tickets/orders/${kasunOrder}/cancel`, { token: ctx.kasun.token });
+    assert.equal(cancelled.data.status, "cancelled");
+    assert.equal((await call("GET", `/api/events/${event.id}`)).data.registeredCount, 3);
+    const late = (await checkout(ctx.kasun.token, [{ typeId: single.id, quantity: 1 }])).data.orderId;
+    await Order.updateOne({ _id: late }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    assert.equal((await call("GET", `/api/tickets/orders/${late}`, { token: ctx.kasun.token })).data.status, "expired");
+    assert.equal((await call("GET", `/api/events/${event.id}`)).data.registeredCount, 3);
+
+    // The club can't switch off ticket sales or go below what is sold.
+    const edit = (changes) => call("PUT", `/api/events/${event.id}`, { token: ctx.admin1, body: { ...body, ticketTypes: event.ticketTypes, ...changes } });
+    assert.match((await edit({ ticketed: false })).data.message, /already been sold/);
+    assert.match((await edit({ capacity: 2 })).data.message, /tickets already sold/);
+    const edited = await edit({ capacity: 8, photoIds: [] });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.data.ticketTypes[0].id, single.id, "ticket types keep their ids");
+    assert.equal((await fetch(`${base}/api/images/${photo}`)).status, 404, "removed photos are deleted");
+
+    // Scanners: club admins, plus members they choose.
+    const kasun = (await call("GET", "/api/me", { token: ctx.kasun.token })).data;
+    const kasunId = kasun.id;
+    const joined = await call("POST", `/api/clubs/${ctx.club.id}/join`, { token: ctx.kasun.token });
+    if (joined.status === 202) await call("POST", `/api/clubs/${ctx.club.id}/requests/${kasunId}/approve`, { token: ctx.admin1 });
+    const code = paid.data.tickets[0].code;
+    const check = (token, value = code) => call("POST", "/api/tickets/check", { token, body: { eventId: event.id, code: value } });
+    assert.equal((await check(ctx.kasun.token)).status, 403, "not a scanner yet");
+    const setScanners = await call("PUT", `/api/tickets/events/${event.id}/scanners`, { token: ctx.admin1, body: { userIds: [kasunId] } });
+    assert.equal(setScanners.status, 200);
+    const outsider = (await call("GET", "/api/me", { token: ctx.admin2 })).data.id;
+    const notMember = await call("PUT", `/api/tickets/events/${event.id}/scanners`, { token: ctx.admin1, body: { userIds: [outsider] } });
+    assert.equal(notMember.status, 400, "scanners must be club members");
+    assert.deepEqual((await call("GET", "/api/tickets/scanning", { token: ctx.kasun.token })).data.map((e) => e.id), [event.id]);
+
+    const first = await check(ctx.kasun.token, `CAMPUSHUB:${code}`);
+    assert.equal(first.data.result, "valid");
+    assert.equal(first.data.ticket.typeTitle, paid.data.tickets[0].typeTitle);
+    assert.equal(first.data.checkedIn, 1);
+    const second = await check(ctx.admin1, code.toLowerCase().replace(/(.{5})/g, "$1-"));
+    assert.equal(second.data.result, "used", "a ticket gets in once");
+    assert.equal(second.data.usedBy, kasun.name);
+    assert.equal((await check(ctx.admin1, "NOTAREALTICKETCODE22")).data.result, "not_found");
+
+    const summary = (await call("GET", `/api/tickets/events/${event.id}/summary`, { token: ctx.admin1 })).data;
+    assert.equal(summary.sold, 3);
+    assert.equal(summary.revenue, 6501);
+    assert.equal(summary.checkedIn, 1);
+    assert.equal(summary.available, 5);
+    assert.deepEqual(summary.types.map((t) => [t.title, t.sold]).sort(), [["Couple package", 2], ["Single", 1]]);
+
+    // Deleting the event removes its orders and tickets.
+    assert.equal((await call("DELETE", `/api/events/${event.id}`, { token: ctx.admin1 })).status, 204);
+    assert.equal(await Ticket.exists({ event: event.id }), null);
+    assert.equal(await Order.exists({ event: event.id }), null);
+  });
+
+  it("PayHere payments are signed, and only a verified success issues tickets", async () => {
+    process.env.PAYHERE_MERCHANT_ID = "1211149";
+    process.env.PAYHERE_MERCHANT_SECRET = "test-merchant-secret";
+    try {
+      const { createHash } = await import("node:crypto");
+      const md5 = (t) => createHash("md5").update(t).digest("hex").toUpperCase();
+      const event = (
+        await call("POST", "/api/events", {
+          token: ctx.admin1,
+          body: {
+            title: "Paid Gig",
+            eventDate: futureDate(8),
+            venue: "Hall",
+            capacity: 10,
+            imageId: (await uploadImage(ctx.admin1)).data.id,
+            clubId: ctx.club.id,
+            ticketed: true,
+            ticketTypes: [{ title: "Entry", price: 1000 }],
+          },
+        })
+      ).data;
+      const started = await call("POST", "/api/tickets/checkout", {
+        token: ctx.nimal.token,
+        body: { eventId: event.id, items: [{ typeId: event.ticketTypes[0].id, quantity: 2 }], phone: "0771234567" },
+      });
+      assert.equal(started.status, 201);
+      const { url, fields } = started.data.payment;
+      assert.equal(url, "https://sandbox.payhere.lk/pay/checkout");
+      assert.equal(fields.amount, "2000.00");
+      assert.equal(fields.currency, "LKR");
+      assert.equal(fields.hash, md5(`1211149${fields.order_id}2000.00LKR${md5("test-merchant-secret")}`));
+      assert.match(fields.notify_url, /\/api\/tickets\/payhere\/notify$/);
+      assert.equal((await call("POST", `/api/tickets/orders/${fields.order_id}/demo-pay`, { token: ctx.nimal.token })).status, 404, "no test payments with a real gateway");
+
+      const notify = async (status, { amount = "2000.00", secret = "test-merchant-secret" } = {}) => {
+        const sig = md5(`1211149${fields.order_id}${amount}LKR${status}${md5(secret)}`);
+        const res = await fetch(`${base}/api/tickets/payhere/notify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ merchant_id: "1211149", order_id: fields.order_id, payment_id: "320025071278", payhere_amount: amount, payhere_currency: "LKR", status_code: String(status), md5sig: sig }),
+        });
+        return res.status;
+      };
+      const order = () => call("GET", `/api/tickets/orders/${fields.order_id}`, { token: ctx.nimal.token });
+      assert.equal(await notify(2, { secret: "wrong" }), 400, "forged notice");
+      assert.equal(await notify(2, { amount: "1.00" }), 200);
+      assert.equal((await order()).data.status, "pending", "wrong amount is ignored");
+      assert.equal(await notify(2), 200);
+      const done = (await order()).data;
+      assert.equal(done.status, "paid");
+      assert.equal(done.method, "payhere");
+      assert.equal(done.tickets.length, 2);
+      assert.equal(await notify(2), 200);
+      assert.equal(await Ticket.countDocuments({ order: fields.order_id }), 2, "a repeated notice issues no more tickets");
+      await call("DELETE", `/api/events/${event.id}`, { token: ctx.admin1 });
+    } finally {
+      delete process.env.PAYHERE_MERCHANT_ID;
+      delete process.env.PAYHERE_MERCHANT_SECRET;
+    }
   });
 
   it("unknown API routes return JSON 404", async () => {

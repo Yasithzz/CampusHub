@@ -15,8 +15,13 @@ export default function MySpace() {
   const { user } = useAuth();
   const now = useNow();
   const loader = useCallback(async () => {
-    const [events, clubs, allClubs] = await Promise.all([api.get("/me/events"), api.get("/me/clubs"), api.get("/clubs")]);
-    return { events, clubs, waiting: allClubs.filter((c) => c.requested) };
+    const [events, clubs, allClubs, scanning] = await Promise.all([
+      api.get("/me/events"),
+      api.get("/me/clubs"),
+      api.get("/clubs"),
+      api.get("/tickets/scanning").catch(() => []),
+    ]);
+    return { events, clubs, waiting: allClubs.filter((c) => c.requested), scanning };
   }, []);
   const { data, error: loadError, reload } = useLoad(loader);
   const [actionError, setActionError] = useState("");
@@ -64,6 +69,9 @@ export default function MySpace() {
             <Link to="/events" className="btn btn-accent">
               Find events <Icon name="arrow" size={16} />
             </Link>
+            <Link to="/tickets" className="btn btn-glass">
+              <Icon name="ticket" size={16} /> My tickets
+            </Link>
             <Link to="/settings" className="btn btn-glass">
               Settings
             </Link>
@@ -90,6 +98,25 @@ export default function MySpace() {
             </Reveal>
           ))}
         </dl>
+      )}
+
+      {data?.scanning.length > 0 && (
+        <section className="scan-duty" aria-label="Ticket scanning">
+          <Icon name="camera" size={22} />
+          <div>
+            <strong>You're helping at the door</strong>
+            <ul>
+              {data.scanning.map((e) => (
+                <li key={e.id}>
+                  {e.title} · {formatDate(e.eventDate)}{" "}
+                  <Link to={`/scan/${e.id}`} className="btn btn-primary btn-small">
+                    Scan tickets
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
       )}
 
       {liveNow.map((event) => (
@@ -185,11 +212,16 @@ export default function MySpace() {
           <div className="agenda">
             {list.map((event) => (
               <EventRow key={event.id} event={event}>
-                {tab === "upcoming" && (
-                  <button type="button" className="btn btn-quiet btn-small" onClick={() => cancel(event)}>
-                    Cancel registration
-                  </button>
-                )}
+                {tab === "upcoming" &&
+                  (event.ticketed ? (
+                    <Link to="/tickets" className="btn btn-quiet btn-small">
+                      Show ticket
+                    </Link>
+                  ) : (
+                    <button type="button" className="btn btn-quiet btn-small" onClick={() => cancel(event)}>
+                      Cancel registration
+                    </button>
+                  ))}
               </EventRow>
             ))}
           </div>

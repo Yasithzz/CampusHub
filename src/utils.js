@@ -119,3 +119,19 @@ export const CLUB_KINDS = [
 ];
 
 export const photoCount = (n) => `${n} ${n === 1 ? "photo" : "photos"}`;
+
+/** A price in Sri Lankan rupees, e.g. "LKR 1,500" or "LKR 2,500.50". */
+export const lkr = (amount) =>
+  `LKR ${Number(amount).toLocaleString("en-LK", {
+    minimumFractionDigits: Number.isInteger(Number(amount)) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+/** The cheapest ticket of a ticketed event. */
+export const fromPrice = (event) => (event.ticketTypes?.length ? Math.min(...event.ticketTypes.map((t) => t.price)) : null);
+
+/** What a ticket's QR code holds; the scanner reads the code after the prefix. */
+export const qrText = (code) => `CAMPUSHUB:${code}`;
+
+/** A ticket code in groups of five, easier to read out at the door: ABCDE-FGHJK-… */
+export const spaced = (code) => code.replace(/(.{5})(?=.)/g, "$1-");

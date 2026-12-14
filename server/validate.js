@@ -34,6 +34,14 @@ const LABELS = {
   label: "Question",
   type: "Answer type",
   options: "Options",
+  photoIds: "Photos",
+  ticketTypes: "Ticket types",
+  price: "Ticket price",
+  quantity: "Number of tickets",
+  items: "Tickets",
+  phone: "Phone number",
+  code: "Ticket code",
+  userIds: "Scanners",
 };
 
 /** Turns the first validation problem into a plain sentence, e.g. "Contact email is required". */
@@ -195,6 +203,18 @@ function checkEnd(d, ctx) {
   }
 }
 
+export const MAX_EVENT_PHOTOS = 8;
+
+const ticketTypeSchema = z.object({
+  id: z.preprocess(blankToUndefined, objectId.optional()),
+  title: z.string().trim().min(1, "Give each ticket type a name, e.g. Single or Couple package").max(60, "Keep ticket names under 60 characters"),
+  price: z.coerce
+    .number({ invalid_type_error: "Enter a price for each ticket type" })
+    .min(1, "Ticket prices must be at least LKR 1")
+    .max(1000000, "Ticket prices must be under LKR 1,000,000")
+    .transform((n) => Math.round(n * 100) / 100),
+});
+
 export const eventSchema = z
   .object({
     title: z.string().trim().min(1, "Title is required").max(150),
@@ -210,7 +230,14 @@ export const eventSchema = z
     registrationDeadline: optionalDate,
     imageId: z.preprocess(blankToUndefined, objectId.optional()),
     fields: z.array(fieldSchema).max(15, "Add at most 15 questions").optional().default([]),
+    photoIds: z.array(objectId).max(MAX_EVENT_PHOTOS, `Add at most ${MAX_EVENT_PHOTOS} more photos`).optional().default([]),
+    ticketed: z.boolean().optional().default(false),
+    ticketTypes: z.array(ticketTypeSchema).max(6, "Add at most 6 ticket types").optional().default([]),
     clubId: objectId,
+  })
+  .refine((d) => !d.ticketed || d.ticketTypes.length > 0, {
+    message: "Add at least one ticket type with its price",
+    path: ["ticketTypes"],
   })
   .refine((d) => !d.registrationDeadline || d.registrationDeadline <= d.eventDate, {
     message: "Registration must close before the event starts",
@@ -273,3 +300,24 @@ export const featureSchema = z.object({ featured: z.boolean() });
 export const liveSchema = z.object({ live: z.boolean() });
 
 export const rankingPeriodSchema = z.enum(["month", "all"]).catch("month");
+
+export const checkoutSchema = z.object({
+  eventId: objectId,
+  items: z
+    .array(z.object({ typeId: objectId, quantity: z.coerce.number().int().min(0).max(10) }))
+    .min(1, "Choose at least one ticket")
+    .max(6),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[\d\s-]{9,16}$/, "Enter a valid phone number, e.g. 0771234567"),
+});
+
+export const ticketCheckSchema = z.object({
+  eventId: objectId,
+  code: z.string().trim().min(4, "Enter the ticket code").max(120),
+});
+
+export const scannersSchema = z.object({
+  userIds: z.array(objectId).max(30, "Choose at most 30 scanners"),
+});

@@ -20,6 +20,7 @@ const PREFERENCE_OF = {
   new_album: "clubActivity",
   club_created: "clubActivity",
   // club_admin, club_closed and member_removed change what the person can do, so they are always sent.
+  // ticket_purchased is a receipt for money paid, and scanner_added gives a job at the door: always sent.
 };
 
 export const NOTIFICATION_SETTINGS = ["newEvents", "eventUpdates", "registrations", "reminders", "clubActivity"];
