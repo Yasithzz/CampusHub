@@ -2142,3 +2142,62 @@ input, select, textarea { font-size: 0.95rem; padding: 0.58rem 0.75rem; }
 .marquee-list .club-avatar { width: 28px; height: 28px; font-size: 0.7rem; }
 .chip { font-size: 0.82rem; }
 .chip-logo { width: 20px; height: 20px; font-size: 0.6rem; }
+
+/* ---------- home: the clubs strip under the hero ---------- */
+.club-strip { margin: 0 calc(50% - 50vw); background: var(--surface); border-bottom: 1px solid var(--line); }
+.club-strip-inner {
+  max-width: var(--container); margin: 0 auto; padding: 1.1rem 1.25rem;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2rem;
+}
+.strip-head { display: grid; gap: 0.1rem; padding-right: 2rem; border-right: 1px solid var(--line); }
+.strip-label { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand); }
+.strip-head strong { font-size: 0.9rem; white-space: nowrap; }
+.strip-all {
+  display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.8rem; font-weight: 700;
+  color: var(--muted); text-decoration: none; transition: color 0.2s, gap 0.2s;
+}
+.strip-all:hover { color: var(--brand-dark); gap: 0.45rem; }
+.strip-rail { min-width: 0; overflow: hidden; }
+.strip-rail.scrolls { mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.strip-track { display: flex; width: max-content; }
+.strip-rail.scrolls .strip-track { animation: marquee 45s linear infinite; }
+.strip-rail.scrolls:hover .strip-track { animation-play-state: paused; }
+.strip-rail:not(.scrolls) .strip-track { width: auto; }
+.strip-list { display: flex; flex-wrap: nowrap; gap: 0.25rem; list-style: none; margin: 0; padding: 0 0.25rem 0 0; }
+.strip-rail:not(.scrolls) .strip-list { flex-wrap: wrap; }
+.strip-club {
+  display: flex; align-items: center; gap: 0.7rem; padding: 0.45rem 1rem 0.45rem 0.5rem; border-radius: 14px;
+  text-decoration: none; color: var(--ink); transition: background-color 0.2s;
+}
+.strip-club:hover { background: var(--paper); }
+.strip-logo {
+  width: 40px; height: 40px; border-radius: 11px; font-size: 0.8rem; flex: none;
+  box-shadow: 0 0 0 1px var(--line), 0 4px 10px -6px rgb(14 12 31 / 0.35);
+  filter: grayscale(0.35); transition: filter 0.25s, transform 0.25s var(--ease);
+}
+.strip-club:hover .strip-logo { filter: none; transform: translateY(-1px); }
+.strip-text { display: grid; line-height: 1.25; }
+.strip-text strong { font-size: 0.875rem; white-space: nowrap; }
+.strip-text small { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+@media (max-width: 760px) {
+  .club-strip-inner { grid-template-columns: 1fr; gap: 0.6rem; padding: 0.9rem 1rem; }
+  .strip-head { grid-template-columns: 1fr auto; align-items: end; padding: 0 0 0.6rem; border-right: 0; border-bottom: 1px solid var(--line); }
+  .strip-label { grid-column: 1 / -1; }
+  /* phones swipe through the clubs instead of wrapping them */
+  .strip-rail:not(.scrolls) { overflow-x: auto; scrollbar-width: none; }
+  .strip-rail:not(.scrolls) .strip-list { flex-wrap: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .strip-rail.scrolls { overflow-x: auto; } }
+
+/* the nudge on the hero cards: a small call to sign up for the first event */
+.float-nudge {
+  text-decoration: none; font-size: 0.85rem; gap: 0.45rem; padding: 0.5rem 0.5rem 0.5rem 0.9rem;
+  box-shadow: 0 14px 30px -12px rgb(198 244 94 / 0.75); transition: box-shadow 0.25s, transform 0.25s var(--ease);
+}
+.float-nudge:hover { box-shadow: 0 18px 36px -12px rgb(198 244 94 / 0.95); }
+.nudge-cta {
+  display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.15rem; padding: 0.3rem 0.7rem; border-radius: 999px;
+  background: var(--accent-ink); color: var(--accent); font-size: 0.78rem; font-weight: 800;
+}
+.nudge-cta .icon { transition: transform 0.25s var(--ease); }
+.float-nudge:hover .nudge-cta .icon { transform: translateX(3px); }

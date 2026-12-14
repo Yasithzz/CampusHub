@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
-import { formatShort, isLive, isPast } from "../utils";
+import { formatShort, isLive, isPast, lkr, fromPrice } from "../utils";
 import { useNow } from "../useNow";
 import Avatar from "../components/Avatar";
 import ClubCard from "../components/ClubCard";
@@ -105,6 +105,21 @@ function NextUp({ event }) {
   );
 }
 
+/** A nudge to sign up for the first card's event, in words that fit how it is going. */
+function nudgeFor(event) {
+  const left = Math.max(event.capacity - event.registeredCount, 0);
+  if (left === 0) return null;
+  const almostGone = left <= Math.max(5, Math.ceil(event.capacity * 0.2));
+  if (event.ticketed) {
+    return almostGone
+      ? { icon: "ticket", text: `Only ${left} ${left === 1 ? "ticket" : "tickets"} left`, cta: "Get yours" }
+      : { icon: "ticket", text: `Tickets from ${lkr(fromPrice(event))}`, cta: "Get yours" };
+  }
+  if (almostGone) return { icon: "spark", text: `Only ${left} ${left === 1 ? "seat" : "seats"} left`, cta: "Grab one" };
+  if (event.registeredCount >= 3) return { icon: "users", text: `${event.registeredCount} students going`, cta: "Join them" };
+  return { icon: "spark", text: "Free entry", cta: "Save your seat" };
+}
+
 /** Up to three real upcoming events, drawn as floating cards next to the headline. */
 function HeroCards({ events, liveIds = new Set() }) {
   if (events.length === 0) {
@@ -152,12 +167,71 @@ function HeroCards({ events, liveIds = new Set() }) {
           </span>
         </Link>
       ))}
-      {liveIds.size === 0 && (
-        <span className="float-chip float-badge" aria-hidden="true">
-          <Icon name="check" size={15} /> Registered!
-        </span>
-      )}
+      {(() => {
+        const lead = events.find((e) => !liveIds.has(e.id) && e.registrationOpen && !e.cancelled);
+        const nudge = lead && nudgeFor(lead);
+        return nudge ? (
+          <Link to={`/events/${lead.id}`} className="float-chip float-badge float-nudge" aria-label={`${nudge.text}: ${nudge.cta} for ${lead.title}`}>
+            <Icon name={nudge.icon} size={15} />
+            <span>{nudge.text}</span>
+            <span className="nudge-cta">
+              {nudge.cta} <Icon name="arrow" size={14} />
+            </span>
+          </Link>
+        ) : null;
+      })()}
     </div>
+  );
+}
+
+// With this many clubs or more the strip scrolls; fewer sit still in one row.
+const SCROLL_FROM = 6;
+
+function ClubItem({ club, hidden = false }) {
+  return (
+    <li>
+      <Link to={`/clubs/${club.id}`} className="strip-club" tabIndex={hidden ? -1 : undefined}>
+        <Avatar name={club.name} imageId={club.logoImageId} className="club-avatar strip-logo" />
+        <span className="strip-text">
+          <strong>{club.name}</strong>
+          <small>
+            {club.kind === "photos" ? "Photo & media · " : ""}
+            {club.memberCount} {club.memberCount === 1 ? "member" : "members"}
+          </small>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** The clubs on CampusHub under the hero: a quiet row of logos, scrolling only when there are many. */
+function ClubStrip({ clubs, members }) {
+  const scrolls = clubs.length >= SCROLL_FROM;
+  return (
+    <section className="club-strip" aria-label="Clubs on CampusHub">
+      <div className="club-strip-inner">
+        <div className="strip-head">
+          <span className="strip-label">Student clubs</span>
+          <strong>
+            {clubs.length} {clubs.length === 1 ? "club" : "clubs"} · {members} {members === 1 ? "member" : "members"}
+          </strong>
+          <Link to="/clubs" className="strip-all">
+            Browse all <Icon name="arrow" size={14} />
+          </Link>
+        </div>
+        <div className={scrolls ? "strip-rail scrolls" : "strip-rail"}>
+          <div className="strip-track">
+            {(scrolls ? [0, 1] : [0]).map((copy) => (
+              <ul key={copy} className="strip-list" aria-hidden={copy === 1 || undefined}>
+                {clubs.map((club) => (
+                  <ClubItem key={club.id} club={club} hidden={copy === 1} />
+                ))}
+              </ul>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -253,24 +327,7 @@ export default function Home() {
         </div>
       </section>
 
-      {data?.clubs.length > 0 && (
-        <section className="marquee" aria-label="Clubs on CampusHub">
-          <div className="marquee-track">
-            {[0, 1].map((copy) => (
-              <ul key={copy} className="marquee-list" aria-hidden={copy === 1}>
-                {[...data.clubs, ...(data.clubs.length < 6 ? data.clubs : [])].map((club, i) => (
-                  <li key={`${club.id}-${i}`}>
-                    <Link to={`/clubs/${club.id}`} tabIndex={copy === 1 ? -1 : undefined}>
-                      <Avatar name={club.name} imageId={club.logoImageId} className="club-avatar club-avatar-sm" />
-                      {club.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ))}
-          </div>
-        </section>
-      )}
+      {data?.clubs.length > 0 && <ClubStrip clubs={data.clubs} members={data.members} />}
 
       <Notice>{error}</Notice>
 
