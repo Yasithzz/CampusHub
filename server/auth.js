@@ -49,7 +49,14 @@ export const requireRole =
 export const isClubAdmin = (user, club) =>
   Boolean(user) && (club.admins ?? []).some((a) => String(a?._id ?? a) === String(user._id));
 
-/** Super admins manage everything; club admins only the clubs they were made admins of. */
+/** Things only the club's own admins do: events, the Spotlight and the gallery. Super admins oversee instead. */
+export function assertRunsClub(user, club) {
+  if (!isClubAdmin(user, club)) {
+    throw new HttpError(403, user.role === "SUPER_ADMIN" ? "Only the club's admins can do that" : "You can only manage your own club");
+  }
+}
+
+/** Super admins oversee every club; club admins only the clubs they were made admins of. */
 export function assertCanManage(user, club) {
   if (user.role !== "SUPER_ADMIN" && !isClubAdmin(user, club)) {
     throw new HttpError(403, "You can only manage your own club");

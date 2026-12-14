@@ -1,5 +1,5 @@
 export const BASE = import.meta.env.VITE_API_URL || "/api";
-const TOKEN_KEY = "campushub_token";
+export const TOKEN_KEY = "campushub_token";
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 
@@ -51,4 +51,5 @@ export const api = {
   put: (path, body) => request(path, { method: "PUT", body }),
   del: (path) => request(path, { method: "DELETE" }),
   upload: (path, blob) => request(path, { method: "POST", raw: blob }),
+  request,
 };

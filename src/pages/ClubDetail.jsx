@@ -3,7 +3,8 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
-import { canManageClub, initials, isPast, namesList } from "../utils";
+import { canManageClub, isPast, namesList } from "../utils";
+import Avatar from "../components/Avatar";
 import ShareButton from "../components/ShareButton";
 import EventRow from "../components/EventRow";
 import Gallery from "../components/Gallery";
@@ -42,6 +43,8 @@ export default function ClubDetail() {
   const upcoming = events.filter((e) => !isPast(e.eventDate));
   const past = events.filter((e) => isPast(e.eventDate)).reverse();
   const pastShown = showAllPast ? past : past.slice(0, 3);
+  const isSuper = user?.role === "SUPER_ADMIN";
+  const runsIt = Boolean(user) && club.adminIds.includes(user.id);
 
   const toggle = async () => {
     setActionError("");
@@ -65,9 +68,7 @@ export default function ClubDetail() {
           {club.coverImageId ? <img src={imageUrl(club.coverImageId)} alt="" /> : <div className="hero-fallback" />}
         </div>
         <div className="club-hero-body">
-          <span className="club-avatar club-avatar-lg" aria-hidden="true">
-            {initials(club.name)}
-          </span>
+          <Avatar name={club.name} imageId={club.logoImageId} className="club-avatar club-avatar-lg" />
           <div className="club-hero-text">
             <h1>{club.name}</h1>
             <p className="muted">
@@ -89,14 +90,14 @@ export default function ClubDetail() {
                 Manage club
               </Link>
             )}
-            {user ? (
-              <button type="button" className={club.member ? "btn btn-ghost" : "btn btn-primary"} onClick={toggle}>
-                {club.member ? "Leave club" : "Join club"}
-              </button>
-            ) : (
+            {!user ? (
               <Link to="/login" state={{ from: location.pathname }} className="btn btn-primary">
                 Log in to join
               </Link>
+            ) : isSuper || runsIt ? null : (
+              <button type="button" className={club.member ? "btn btn-ghost" : "btn btn-primary"} onClick={toggle}>
+                {club.member ? "Leave club" : "Join club"}
+              </button>
             )}
           </div>
         </div>
@@ -152,7 +153,20 @@ export default function ClubDetail() {
               </div>
               <div>
                 <dt>{club.admins.length === 1 ? "Club admin" : "Club admins"}</dt>
-                <dd>{club.admins.length ? namesList(club.admins) : "Not chosen yet"}</dd>
+                <dd>
+                  {club.admins.length ? (
+                    <ul className="mini-people">
+                      {club.admins.map((a) => (
+                        <li key={a.id}>
+                          <Avatar name={a.name} imageId={a.avatarId} />
+                          {a.name}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    "Not chosen yet"
+                  )}
+                </dd>
               </div>
               <div>
                 <dt>Members</dt>

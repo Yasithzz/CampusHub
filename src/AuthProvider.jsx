@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, getToken, setToken } from "./api";
+import { TOKEN_KEY, api, getToken, setToken } from "./api";
 import { AuthContext } from "./auth-context";
 
 export default function AuthProvider({ children }) {
@@ -14,6 +14,24 @@ export default function AuthProvider({ children }) {
       .then(setUser)
       .catch(() => setToken(null))
       .finally(() => setLoading(false));
+  }, []);
+
+  // Every tab shares one stored login. When another tab logs in as someone else or logs out,
+  // switch this tab too, so it never shows one person's notifications under another person's name.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== null && e.key !== TOKEN_KEY) return;
+      if (!getToken()) {
+        setUser(null);
+        return;
+      }
+      api
+        .get("/me")
+        .then(setUser)
+        .catch(() => setUser(null));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   const login = useCallback(async (email, password) => {

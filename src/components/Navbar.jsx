@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { initials } from "../utils";
+import Avatar from "./Avatar";
 import { useAuth } from "../auth-context";
 import Logo from "./Logo";
 import NotificationBell from "./NotificationBell";
@@ -9,7 +9,7 @@ const linkClass = ({ isActive }) => (isActive ? "nav-link active" : "nav-link");
 export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const canManage = user && (user.role === "CLUB_ADMIN" || user.role === "SUPER_ADMIN");
+  const isSuper = user?.role === "SUPER_ADMIN";
 
   const handleLogout = () => {
     logout();
@@ -34,20 +34,26 @@ export default function Navbar() {
           <NavLink to="/clubs" className={linkClass}>
             Clubs
           </NavLink>
-          {user && (
+          {/* Students and club admins have their own space; super admins look after clubs and users instead. */}
+          {user && !isSuper && (
             <NavLink to="/me" className={linkClass}>
               My space
             </NavLink>
           )}
-          {canManage && (
+          {user?.role === "CLUB_ADMIN" && (
             <NavLink to="/manage" className={linkClass}>
-              Manage
+              My clubs
             </NavLink>
           )}
-          {user?.role === "SUPER_ADMIN" && (
-            <NavLink to="/admin/users" className={linkClass}>
-              Users
-            </NavLink>
+          {isSuper && (
+            <>
+              <NavLink to="/manage" className={linkClass}>
+                Manage clubs
+              </NavLink>
+              <NavLink to="/admin/users" className={linkClass}>
+                Users
+              </NavLink>
+            </>
           )}
         </nav>
 
@@ -56,9 +62,7 @@ export default function Navbar() {
             <>
               <NotificationBell key={user.id} />
               <Link to="/settings" className="who" title="Account settings">
-                <span className="who-avatar" aria-hidden="true">
-                  {initials(user.name)}
-                </span>
+                <Avatar name={user.name} imageId={user.avatarId} className="who-avatar" />
                 <span className="who-name">{user.name}</span>
                 <span className="sr-only">, account settings</span>
               </Link>

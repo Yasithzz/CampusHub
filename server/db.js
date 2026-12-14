@@ -11,12 +11,19 @@ const cache = (globalThis.__campushubMongo ??= { conn: null, promise: null, migr
 /**
  * Brings older data up to date. Safe to run many times.
  * - Clubs had one `admin`; now they have a list of `admins`.
+ * - Super admins oversee clubs and are no longer club members.
  */
-export function upgradeData(db) {
-  return db.collection("clubs").updateMany({ admin: { $exists: true } }, [
+export async function upgradeData(db) {
+  const clubs = db.collection("clubs");
+  await clubs.updateMany({ admin: { $exists: true } }, [
     { $set: { admins: { $setUnion: [{ $ifNull: ["$admins", []] }, ["$admin"]] } } },
     { $unset: "admin" },
   ]);
+  const supers = await db.collection("users").find({ role: "SUPER_ADMIN" }, { projection: { _id: 1 } }).toArray();
+  if (supers.length > 0) {
+    const ids = supers.map((u) => u._id);
+    await clubs.updateMany({ members: { $in: ids } }, { $pull: { members: { $in: ids } } });
+  }
 }
 
 /** Runs upgradeData once per server start. */

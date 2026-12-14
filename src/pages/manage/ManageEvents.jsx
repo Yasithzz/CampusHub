@@ -9,7 +9,11 @@ import EventForm from "./EventForm";
 
 const inDays = (days) => new Date(Date.now() + days * 86400000).toISOString();
 
-export default function ManageEvents({ club, notify }) {
+/**
+ * The club's events. Club admins create and run them; super admins (`oversee`) only look,
+ * see who registered, and can remove an event that breaks the rules.
+ */
+export default function ManageEvents({ club, notify, oversee = false }) {
   const loader = useCallback(() => api.get(`/events?clubId=${club.id}`), [club.id]);
   const { data: events, error: loadError, reload } = useLoad(loader);
   const [editing, setEditing] = useState(null); // null: form closed, {}: new event, event: editing it
@@ -61,6 +65,26 @@ export default function ManageEvents({ club, notify }) {
 
   const actions = (event) => {
     const finished = isPast(event.eventDate);
+    if (oversee) {
+      return (
+        <>
+          <Link to={`/manage/events/${event.id}/registrations`} className="btn btn-ghost btn-small">
+            Registrations ({event.registeredCount})
+          </Link>
+          <button
+            type="button"
+            className="btn btn-danger btn-small"
+            onClick={() =>
+              window.confirm(
+                `Remove "${event.title}" from ${club.name}? Its registrations will be deleted and registered students will be told. This cannot be undone.`
+              ) && run(() => api.del(`/events/${event.id}`), "Event removed.")
+            }
+          >
+            Remove
+          </button>
+        </>
+      );
+    }
     if (extending?.id === event.id) {
       return (
         <form
@@ -169,6 +193,11 @@ export default function ManageEvents({ club, notify }) {
             onCancel={() => setEditing(null)}
           />
         </section>
+      ) : oversee ? (
+        <p className="muted oversee-note">
+          Events are created and run by the club's admins. You can see every event and its registrations, and remove an
+          event if it breaks the rules.
+        </p>
       ) : (
         <div className="toolbar">
           <button type="button" className="btn btn-primary" onClick={() => setEditing({})}>
@@ -181,7 +210,9 @@ export default function ManageEvents({ club, notify }) {
       {events === null && !error && <p className="empty">Loading events…</p>}
 
       <h2 className="section-title">Upcoming events</h2>
-      {events && upcoming.length === 0 && <p className="empty">No upcoming events. Create one with “New event”.</p>}
+      {events && upcoming.length === 0 && (
+        <p className="empty">{oversee ? "No upcoming events." : "No upcoming events. Create one with “New event”."}</p>
+      )}
       <div className="agenda">
         {upcoming.map((event) => (
           <EventRow key={event.id} event={event}>

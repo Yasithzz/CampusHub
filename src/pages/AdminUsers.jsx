@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
-import { initials, namesList, roleLabel } from "../utils";
+import { namesList, roleLabel } from "../utils";
+import Avatar from "../components/Avatar";
 import Notice from "../components/Notice";
 
 const ROLES = ["STUDENT", "CLUB_ADMIN", "SUPER_ADMIN"];
@@ -162,9 +163,7 @@ export default function AdminUsers() {
                     <tr className={picking === u.id ? "row-open" : undefined}>
                       <td>
                         <span className="user-cell">
-                          <span className="user-avatar" aria-hidden="true">
-                            {initials(u.name)}
-                          </span>
+                          <Avatar name={u.name} imageId={u.avatarId} />
                           {u.name}
                           {u.id === me.id && <span className="badge badge-muted">You</span>}
                         </span>

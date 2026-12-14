@@ -43,7 +43,7 @@ export default function App() {
           <Route
             path="/me"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute roles={["STUDENT", "CLUB_ADMIN"]}>
                 <MySpace />
               </ProtectedRoute>
             }

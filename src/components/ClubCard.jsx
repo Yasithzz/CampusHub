@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { imageUrl } from "../api";
 import { initials, namesList } from "../utils";
+import Avatar from "./Avatar";
 
 export default function ClubCard({ club, children }) {
   const link = `/clubs/${club.id}`;
@@ -11,9 +12,7 @@ export default function ClubCard({ club, children }) {
       </Link>
       <div className="club-body">
         <div className="club-head">
-          <span className="club-avatar" aria-hidden="true">
-            {initials(club.name)}
-          </span>
+          <Avatar name={club.name} imageId={club.logoImageId} className="club-avatar" />
           <div>
             <h3>
               <Link to={link}>{club.name}</Link>

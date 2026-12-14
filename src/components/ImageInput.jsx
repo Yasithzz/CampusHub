@@ -4,8 +4,11 @@ import { MAX_FILE_MB, fetchImageBytes, formatMB, uploadImageWithInfo } from "../
 
 const dims = (d) => `${d.width} × ${d.height} px`;
 
-/** Picks a picture, uploads it straight away and reports its id through onChange. Shows its size. */
-export default function ImageInput({ label, value, onChange, hint, recommended }) {
+/**
+ * Picks a picture, uploads it straight away and reports its id through onChange. Shows its size.
+ * `square` (pixels) cuts the picture to a square, for logos. `onRemove` adds a Remove button.
+ */
+export default function ImageInput({ label, value, onChange, hint, recommended, square, onRemove }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // Size details of the picture shown: { id, original?, uploaded: { bytes, width, height } }
@@ -34,7 +37,7 @@ export default function ImageInput({ label, value, onChange, hint, recommended }
     setBusy(true);
     setError("");
     try {
-      const result = await uploadImageWithInfo(file);
+      const result = await uploadImageWithInfo(file, square ? { square } : undefined);
       setInfo(result);
       onChange(result.id);
     } catch (err) {
@@ -73,7 +76,7 @@ export default function ImageInput({ label, value, onChange, hint, recommended }
   return (
     <div className="field">
       <span>{label}</span>
-      <div className="image-input">
+      <div className={square ? "image-input image-input-square" : "image-input"}>
         {value ? (
           <img
             src={imageUrl(value)}
@@ -83,21 +86,31 @@ export default function ImageInput({ label, value, onChange, hint, recommended }
         ) : (
           <div className="image-input-empty">{busy ? "Uploading…" : "No image yet"}</div>
         )}
-        <label className={`btn btn-small ${value ? "btn-ghost" : "btn-primary"} image-input-btn`}>
-          {busy ? "Uploading…" : value ? "Change image" : "Choose image"}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={choose}
-            disabled={busy}
-            className="visually-hidden"
-          />
-        </label>
+        <div className="image-input-actions">
+          <label className={`btn btn-small ${value ? "btn-ghost" : "btn-primary"}`}>
+            {busy ? "Uploading…" : value ? "Change image" : "Choose image"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={choose}
+              disabled={busy}
+              className="visually-hidden"
+            />
+          </label>
+          {value && onRemove && (
+            <button type="button" className="btn btn-ghost btn-small" onClick={onRemove} disabled={busy}>
+              Remove
+            </button>
+          )}
+        </div>
       </div>
       {details && <div className="image-info">{details}</div>}
       <small className="hint">
         JPG, PNG or WebP, up to {MAX_FILE_MB} MB.
-        {recommended && ` Best size: ${recommended}.`} Large photos are resized to 1600 px automatically.
+        {recommended && ` Best size: ${recommended}.`}{" "}
+        {square
+          ? `The middle of the picture is cut to a ${square} × ${square} px square.`
+          : "Large photos are resized to 1600 px automatically."}
       </small>
       {hint && <small className="hint">{hint}</small>}
       {error && (

@@ -3,7 +3,7 @@ import Club from "../models/Club.js";
 import Event from "../models/Event.js";
 import Registration from "../models/Registration.js";
 import User from "../models/User.js";
-import { assertCanManage, isClubAdmin, requireAuth, requireRole } from "../auth.js";
+import { assertCanManage, assertRunsClub, isClubAdmin, requireAuth, requireRole } from "../auth.js";
 import { HttpError, asyncHandler } from "../errors.js";
 import {
   clubAdminSchema,
@@ -30,7 +30,7 @@ export async function findClubOr404(id) {
 
 /** Club with its gallery; each photo carries the title of the event it belongs to. */
 async function clubDetail(id, user) {
-  const club = await Club.findById(id).populate("admins", "name").lean();
+  const club = await Club.findById(id).populate("admins", "name avatar").lean();
   if (!club) throw new HttpError(404, "Club not found");
   const gallery = club.gallery ?? [];
   const eventIds = [...new Set(gallery.filter((g) => g.event).map((g) => String(g.event)))];
@@ -50,7 +50,7 @@ async function assertNameFree(nameLower, exceptId) {
 router.get(
   "/",
   asyncHandler(async (req, res) => {
-    const clubs = await Club.find({}, { gallery: 0 }).sort({ name: 1 }).populate("admins", "name").lean();
+    const clubs = await Club.find({}, { gallery: 0 }).sort({ name: 1 }).populate("admins", "name avatar").lean();
     res.json(clubs.map((c) => clubDto(c, req.user)));
   })
 );
@@ -75,7 +75,7 @@ router.get(
     const [since, until] = period === "month" ? monthBounds() : [null, null];
 
     const [clubs, eventCounts, registrationCounts] = await Promise.all([
-      Club.find({}, { name: 1, coverImage: 1, members: 1, "gallery.createdAt": 1 }).lean(),
+      Club.find({}, { name: 1, coverImage: 1, logo: 1, members: 1, "gallery.createdAt": 1 }).lean(),
       Event.aggregate([
         ...(since ? [{ $match: { eventDate: { $gte: since, $lt: until } } }] : []),
         { $group: { _id: "$club", n: { $sum: 1 } } },
@@ -96,7 +96,12 @@ router.get(
       .map((club) => {
         const id = String(club._id);
         const row = {
-          club: { id, name: club.name, coverImageId: club.coverImage ? String(club.coverImage) : null },
+          club: {
+            id,
+            name: club.name,
+            coverImageId: club.coverImage ? String(club.coverImage) : null,
+            logoImageId: club.logo ? String(club.logo) : null,
+          },
           events: events.get(id) ?? 0,
           registrations: registrations.get(id) ?? 0,
           photos: (club.gallery ?? []).filter((g) => !since || (g.createdAt >= since && g.createdAt < until)).length,
@@ -132,16 +137,18 @@ router.post(
   "/",
   requireRole("SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
-    const { name, description, contactEmail, coverImageId } = parse(clubSchema, req.body);
+    const { name, description, contactEmail, coverImageId, logoImageId } = parse(clubSchema, req.body);
     const nameLower = name.toLowerCase();
     await assertNameFree(nameLower);
     await assertImage(coverImageId);
+    if (logoImageId) await assertImage(logoImageId);
     const club = await Club.create({
       name,
       nameLower,
       description,
       contactEmail,
       coverImage: coverImageId,
+      logo: logoImageId || undefined,
       admins: [],
       members: [],
     });
@@ -155,18 +162,30 @@ router.put(
   asyncHandler(async (req, res) => {
     const club = await findClubOr404(req.params.id);
     assertCanManage(req.user, club);
-    const { name, description, contactEmail, coverImageId } = parse(clubUpdateSchema, req.body);
+    const { name, description, contactEmail, coverImageId, logoImageId } = parse(clubUpdateSchema, req.body);
     const nameLower = name.toLowerCase();
     await assertNameFree(nameLower, club._id);
 
     const oldCover = club.coverImage;
+    const oldLogo = club.logo;
     const changes = { name, nameLower, description, contactEmail };
+    const update = { $set: changes };
     if (coverImageId && String(coverImageId) !== String(oldCover)) {
       await assertImage(coverImageId);
       changes.coverImage = coverImageId;
     }
-    await Club.updateOne({ _id: club._id }, { $set: changes });
-    if (changes.coverImage && oldCover) await deleteImages([oldCover]);
+    // Left out: keep the logo. null: remove it. An id: use that picture.
+    const removeLogo = logoImageId === null && Boolean(oldLogo);
+    if (removeLogo) update.$unset = { logo: "" };
+    if (logoImageId && String(logoImageId) !== String(oldLogo)) {
+      await assertImage(logoImageId);
+      changes.logo = logoImageId;
+    }
+    await Club.updateOne({ _id: club._id }, update);
+    await deleteImages([
+      changes.coverImage && oldCover,
+      (changes.logo || removeLogo) && oldLogo,
+    ]);
     res.json(await clubDetail(club._id, req.user));
   })
 );
@@ -176,7 +195,7 @@ router.post(
   requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     const club = await findClubOr404(req.params.id);
-    assertCanManage(req.user, club);
+    assertRunsClub(req.user, club);
     const { imageId, caption, eventId } = parse(galleryItemSchema, req.body);
     await assertImage(imageId);
     if (eventId && !(await Event.exists({ _id: eventId, club: club._id }))) {
@@ -261,11 +280,94 @@ export async function demoteIfNoClubs(userId) {
   }
 }
 
+// Super admins delete a club with everything in it: events, registrations and pictures.
+router.delete(
+  "/:id",
+  requireRole("SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    const club = await findClubOr404(req.params.id);
+    const events = await Event.find({ club: club._id }, { image: 1 }).lean();
+    const eventIds = events.map((e) => e._id);
+    const people = [...club.admins, ...club.members];
+
+    await Registration.deleteMany({ event: { $in: eventIds } });
+    await Event.deleteMany({ club: club._id });
+    await club.deleteOne();
+    await deleteImages([club.coverImage, club.logo, ...club.gallery.map((g) => g.image), ...events.map((e) => e.image)]);
+    for (const adminId of club.admins) await demoteIfNoClubs(adminId);
+
+    await notifySafely(people, {
+      type: "club_closed",
+      title: `${club.name} was closed`,
+      body: "A super admin removed this club from CampusHub, together with its events.",
+      link: "/clubs",
+    });
+    res.status(204).end();
+  })
+);
+
+// The club's members, for its admins and for super admins.
+router.get(
+  "/:id/members",
+  requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    const club = await findClubOr404(req.params.id);
+    assertCanManage(req.user, club);
+    const [users, eventIds] = await Promise.all([
+      User.find({ _id: { $in: club.members } }, { name: 1, email: 1, studentId: 1, avatar: 1, role: 1 })
+        .sort({ name: 1 })
+        .lean(),
+      Event.find({ club: club._id }, { _id: 1 }).lean(),
+    ]);
+    const counts = await Registration.aggregate([
+      { $match: { event: { $in: eventIds.map((e) => e._id) }, user: { $in: club.members } } },
+      { $group: { _id: "$user", n: { $sum: 1 } } },
+    ]);
+    const registered = new Map(counts.map((c) => [String(c._id), c.n]));
+    res.json(
+      users.map((u) => ({
+        id: String(u._id),
+        name: u.name,
+        email: u.email,
+        studentId: u.studentId || "",
+        avatarId: u.avatar ? String(u.avatar) : null,
+        admin: isClubAdmin(u, club),
+        registrations: registered.get(String(u._id)) ?? 0,
+      }))
+    );
+  })
+);
+
+router.delete(
+  "/:id/members/:userId",
+  requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    const club = await findClubOr404(req.params.id);
+    assertCanManage(req.user, club);
+    const userId = req.params.userId;
+    if (!isObjectId(userId) || !club.members.some((m) => String(m) === userId)) {
+      throw new HttpError(404, "That person is not a member of this club");
+    }
+    if (isClubAdmin({ _id: userId }, club)) {
+      throw new HttpError(400, "This person runs the club. A super admin must remove them as an admin first");
+    }
+    await Club.updateOne({ _id: club._id }, { $pull: { members: userId } });
+    await notifySafely([userId], {
+      type: "member_removed",
+      title: `You were removed from ${club.name}`,
+      body: "The club's admins removed you from the member list. You can join again from the club page.",
+      link: `/clubs/${club._id}`,
+    });
+    res.status(204).end();
+  })
+);
+
 router.post(
   "/:id/join",
   requireAuth,
   asyncHandler(async (req, res) => {
     const club = await findClubOr404(req.params.id);
+    if (req.user.role === "SUPER_ADMIN") throw new HttpError(400, "Super admins look after every club and do not join them");
     await Club.updateOne({ _id: club._id }, { $addToSet: { members: req.user._id } });
     res.status(204).end();
   })
@@ -276,6 +378,9 @@ router.delete(
   requireAuth,
   asyncHandler(async (req, res) => {
     const club = await findClubOr404(req.params.id);
+    if (isClubAdmin(req.user, club)) {
+      throw new HttpError(400, "You run this club. Ask a super admin to remove you as an admin first");
+    }
     await Club.updateOne({ _id: club._id }, { $pull: { members: req.user._id } });
     res.status(204).end();
   })

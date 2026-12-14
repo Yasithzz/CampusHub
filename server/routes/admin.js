@@ -91,15 +91,17 @@ router.put(
     }
     if (user.role === role) return res.json(userDto(user));
 
-    // Either way they stop being a club admin: students run no club, super admins run them all.
+    // Either way they stop being a club admin: students run no club, super admins oversee them all.
     const { modifiedCount } = await Club.updateMany({ admins: user._id }, { $pull: { admins: user._id } });
+    // Super admins are not club members.
+    if (role === "SUPER_ADMIN") await Club.updateMany({ members: user._id }, { $pull: { members: user._id } });
     const oldRole = user.role;
     user.role = role;
     await user.save();
 
     const body =
       role === "SUPER_ADMIN"
-        ? "You can now create clubs, choose their admins and manage everything on CampusHub."
+        ? "You can now create and close clubs, choose their admins and look after every user on CampusHub."
         : oldRole === "CLUB_ADMIN" || modifiedCount > 0
           ? "You are no longer a club admin. You can still register for events and join clubs."
           : "You can register for events and join clubs.";

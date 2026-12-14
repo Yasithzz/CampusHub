@@ -46,7 +46,15 @@ export default function Clubs() {
             <Link to={`/clubs/${club.id}`} className="btn btn-ghost btn-small">
               View club
             </Link>
-            {user ? (
+            {user?.role === "SUPER_ADMIN" ? (
+              <Link to={`/manage?club=${club.id}`} className="btn btn-primary btn-small">
+                Manage
+              </Link>
+            ) : user && club.adminIds.includes(user.id) ? (
+              <Link to={`/manage?club=${club.id}`} className="btn btn-primary btn-small">
+                Manage club
+              </Link>
+            ) : user ? (
               <button
                 type="button"
                 className={club.member ? "btn btn-ghost btn-small" : "btn btn-primary btn-small"}

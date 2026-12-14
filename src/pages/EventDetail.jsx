@@ -67,7 +67,7 @@ export default function EventDetail() {
     const event = await api.get(`/events/${id}`);
     const [club, mine] = await Promise.all([
       api.get(`/clubs/${event.clubId}`),
-      user ? api.get("/me/events") : Promise.resolve([]),
+      user && user.role !== "SUPER_ADMIN" ? api.get("/me/events") : Promise.resolve([]),
     ]);
     return { event, club, registered: mine.some((e) => e.id === id) };
   }, [id, user]);
@@ -140,6 +140,13 @@ export default function EventDetail() {
         </div>
       </>
     );
+  } else if (user.role === "SUPER_ADMIN") {
+    box = (
+      <p className="box-note">
+        Super admin accounts look after CampusHub and do not register for events. {event.registeredCount} of{" "}
+        {event.capacity} places are taken.
+      </p>
+    );
   } else if (registered) {
     box = (
       <>
@@ -205,7 +212,7 @@ export default function EventDetail() {
             {canManageClub(user, club) && (
               <p>
                 <Link to={`/manage?club=${club.id}`} className="btn btn-ghost btn-small">
-                  Manage this event
+                  {user.role === "SUPER_ADMIN" ? "View in club management" : "Manage this event"}
                 </Link>
               </p>
             )}

@@ -4,6 +4,7 @@ import { api, imageUrl } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
 import { initials } from "../utils";
+import Avatar from "../components/Avatar";
 import Notice from "../components/Notice";
 
 const PERIODS = [
@@ -80,7 +81,11 @@ export default function Rankings() {
               <li key={row.club.id} className={`podium-${i + 1}`}>
                 <Link to={`/clubs/${row.club.id}`} className="podium-card">
                   <span className="podium-cover">
-                    {row.club.coverImageId ? <img src={imageUrl(row.club.coverImageId)} alt="" /> : <span>{initials(row.club.name)}</span>}
+                    {row.club.logoImageId || row.club.coverImageId ? (
+                      <img src={imageUrl(row.club.logoImageId || row.club.coverImageId)} alt="" />
+                    ) : (
+                      <span>{initials(row.club.name)}</span>
+                    )}
                   </span>
                   <span className="podium-medal" aria-hidden="true">
                     {MEDALS[row.rank - 1] ?? `#${row.rank}`}
@@ -114,6 +119,7 @@ export default function Rankings() {
                     <td className="rank-place">{MEDALS[row.rank - 1] ?? row.rank}</td>
                     <td>
                       <Link to={`/clubs/${row.club.id}`} className="rank-club">
+                        <Avatar name={row.club.name} imageId={row.club.logoImageId} className="club-avatar club-avatar-sm" />
                         {row.club.name}
                       </Link>
                       {(awards.get(row.club.id) ?? []).map((a) => (

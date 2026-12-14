@@ -4,6 +4,8 @@ import { useAuth } from "../auth-context";
 import Notice from "../components/Notice";
 import StudentIdInput from "../components/StudentIdInput";
 import { roleLabel } from "../utils";
+import { AVATAR_SIDE, MAX_FILE_MB, uploadAvatar } from "../images";
+import Avatar from "../components/Avatar";
 
 /** One form with its own save button and messages. */
 function useSaver() {
@@ -26,6 +28,55 @@ function useSaver() {
     }
   };
   return { busy, error, done, run };
+}
+
+/** Profile picture: shown in the top bar, and to club admins and super admins in their lists. */
+function PictureForm({ user, onSaved }) {
+  const { busy, error, done, run } = useSaver();
+
+  const choose = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    run(async () => onSaved(await uploadAvatar(file)), "Your profile picture was updated.");
+  };
+
+  const remove = () =>
+    run(async () => onSaved(await api.del("/me/avatar")), "Your profile picture was removed.");
+
+  return (
+    <section className="panel settings-panel">
+      <h2 className="panel-title">Profile picture</h2>
+      <div className="picture-row">
+        <Avatar name={user.name} imageId={user.avatarId} className="user-avatar avatar-xl" />
+        <div className="picture-actions">
+          <div className="form-actions">
+            <label className={`btn btn-small ${user.avatarId ? "btn-ghost" : "btn-primary"}`} aria-disabled={busy}>
+              {busy ? "Saving…" : user.avatarId ? "Change picture" : "Add a picture"}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={choose}
+                disabled={busy}
+                className="visually-hidden"
+              />
+            </label>
+            {user.avatarId && (
+              <button type="button" className="btn btn-ghost btn-small" onClick={remove} disabled={busy}>
+                Remove
+              </button>
+            )}
+          </div>
+          <small className="hint">
+            JPG, PNG or WebP, up to {MAX_FILE_MB} MB. The middle of the photo is cut to a {AVATAR_SIDE} × {AVATAR_SIDE}{" "}
+            px square.
+          </small>
+        </div>
+      </div>
+      <Notice>{error}</Notice>
+      <Notice type="success">{done}</Notice>
+    </section>
+  );
 }
 
 function ProfileForm({ user, onSaved }) {
@@ -217,6 +268,7 @@ export default function Settings() {
       </header>
       <div className="settings-grid">
         <div>
+          <PictureForm user={user} onSaved={updateAccount} />
           <ProfileForm user={user} onSaved={updateAccount} />
           <PasswordForm onSaved={updateAccount} />
         </div>

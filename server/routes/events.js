@@ -4,7 +4,7 @@ import Club from "../models/Club.js";
 import Event from "../models/Event.js";
 import Registration from "../models/Registration.js";
 import User from "../models/User.js";
-import { assertCanManage, requireAuth, requireRole } from "../auth.js";
+import { assertCanManage, assertRunsClub, requireAuth, requireRole } from "../auth.js";
 import { HttpError, asyncHandler } from "../errors.js";
 import { answersSchema, eventSchema, featureSchema, isObjectId, parse, registrationWindowSchema } from "../validate.js";
 import { eventDto, registrationDeadlineOf } from "../serialize.js";
@@ -106,7 +106,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const { clubId, imageId, fields, registrationDeadline, ...data } = parse(eventSchema, req.body);
     const club = await findClubOr404(clubId);
-    assertCanManage(req.user, club);
+    assertRunsClub(req.user, club);
     if (data.eventDate.getTime() <= Date.now()) throw new HttpError(400, "The event date must be in the future");
     if (!imageId) throw new HttpError(400, "Add an image for the event");
     await assertImage(imageId);
@@ -134,11 +134,11 @@ router.put(
   requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     const event = await findEventOr404(req.params.id);
-    assertCanManage(req.user, await findClubOr404(String(event.club)));
+    assertRunsClub(req.user, await findClubOr404(String(event.club)));
 
     const { clubId, imageId, fields, registrationDeadline, ...data } = parse(eventSchema, req.body);
     const targetClub = await findClubOr404(clubId);
-    assertCanManage(req.user, targetClub);
+    assertRunsClub(req.user, targetClub);
 
     const registered = event.capacity - event.seatsLeft;
     if (data.capacity < registered) {
@@ -188,7 +188,7 @@ router.put(
   requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     const event = await findEventOr404(req.params.id);
-    assertCanManage(req.user, await findClubOr404(String(event.club)));
+    assertRunsClub(req.user, await findClubOr404(String(event.club)));
     const { closeNow, registrationDeadline } = parse(registrationWindowSchema, req.body);
 
     const now = Date.now();
@@ -229,7 +229,7 @@ router.put(
   requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     const event = await findEventOr404(req.params.id);
-    assertCanManage(req.user, await findClubOr404(String(event.club)));
+    assertRunsClub(req.user, await findClubOr404(String(event.club)));
     const { featured } = parse(featureSchema, req.body);
     if (featured) {
       if (event.eventDate.getTime() <= Date.now()) throw new HttpError(400, "Only upcoming events can be featured");
@@ -251,7 +251,10 @@ router.delete(
       await notifySafely(othersThan(await registeredUsers(event._id), req.user), {
         type: "event_cancelled",
         title: `${event.title} was cancelled`,
-        body: `${club.name} cancelled the event planned for ${formatWhen(event.eventDate)}.`,
+        body:
+          req.user.role === "SUPER_ADMIN"
+            ? `The event planned for ${formatWhen(event.eventDate)} was removed by a CampusHub admin.`
+            : `${club.name} cancelled the event planned for ${formatWhen(event.eventDate)}.`,
         link: `/clubs/${club._id}`,
       });
     }
@@ -272,6 +275,7 @@ router.post(
   "/:id/register",
   requireAuth,
   asyncHandler(async (req, res) => {
+    if (req.user.role === "SUPER_ADMIN") throw new HttpError(403, "Super admin accounts do not register for events");
     const event = await findEventOr404(req.params.id);
     const now = Date.now();
     if (event.eventDate.getTime() < now) {

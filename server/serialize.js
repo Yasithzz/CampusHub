@@ -2,6 +2,7 @@ import { NOTIFICATION_SETTINGS } from "./notify.js";
 
 // Turn database documents into the JSON shapes the frontend expects.
 const idOf = (value) => String(value?._id ?? value);
+const idOrNull = (value) => (value ? idOf(value) : null);
 
 export const userDto = (u) => ({
   id: String(u._id),
@@ -9,6 +10,7 @@ export const userDto = (u) => ({
   email: u.email,
   role: u.role,
   studentId: u.studentId || "",
+  avatarId: idOrNull(u.avatar),
 });
 
 /** The signed-in user's own account, with their settings. */
@@ -29,7 +31,6 @@ export const notificationDto = (n) => ({
   createdAt: new Date(n.createdAt).toISOString(),
 });
 
-const idOrNull = (value) => (value ? idOf(value) : null);
 const iso = (date) => new Date(date).toISOString();
 
 export const clubDto = (club, currentUser) => ({
@@ -38,8 +39,11 @@ export const clubDto = (club, currentUser) => ({
   description: club.description || "",
   contactEmail: club.contactEmail || "",
   coverImageId: idOrNull(club.coverImage),
+  logoImageId: idOrNull(club.logo),
   adminIds: (club.admins ?? []).map(idOf),
-  admins: (club.admins ?? []).filter((a) => a?.name).map((a) => ({ id: idOf(a), name: a.name })),
+  admins: (club.admins ?? [])
+    .filter((a) => a?.name)
+    .map((a) => ({ id: idOf(a), name: a.name, avatarId: idOrNull(a.avatar) })),
   memberCount: club.members.length,
   member: Boolean(currentUser) && club.members.some((m) => String(m) === String(currentUser._id)),
 });

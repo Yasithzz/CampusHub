@@ -10,6 +10,8 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ROLES, default: "STUDENT" },
     // Collected when the account is created; older accounts give it at their first event registration.
     studentId: { type: String, trim: true, maxlength: 30 },
+    // Profile picture.
+    avatar: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
     // Raised when the password changes, so tokens issued before that stop working.
     tokenVersion: { type: Number, default: 0 },
     // Kinds of notification the user wants; anything not set to false is on.

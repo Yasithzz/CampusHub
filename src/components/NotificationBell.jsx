@@ -14,6 +14,9 @@ const ICONS = {
   reminder: "⏰",
   event_full: "●",
   club_created: "+",
+  club_admin: "★",
+  club_closed: "✕",
+  member_removed: "−",
   role_changed: "★",
   security: "!",
 };

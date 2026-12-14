@@ -2,7 +2,8 @@ import { useCallback, useState } from "react";
 import { api } from "../../api";
 import { useAuth } from "../../auth-context";
 import { useLoad } from "../../useLoad";
-import { initials, roleLabel } from "../../utils";
+import { roleLabel } from "../../utils";
+import Avatar from "../../components/Avatar";
 import Notice from "../../components/Notice";
 
 const loadUsers = () => api.get("/admin/users");
@@ -56,9 +57,7 @@ export default function ClubAdmins({ club, onChanged, notify }) {
         <ul className="people">
           {club.admins.map((a) => (
             <li key={a.id}>
-              <span className="user-avatar" aria-hidden="true">
-                {initials(a.name)}
-              </span>
+              <Avatar name={a.name} imageId={a.avatarId} />
               <span className="people-name">
                 {a.name}
                 {a.id === user.id && <span className="badge badge-muted">You</span>}
@@ -98,9 +97,7 @@ export default function ClubAdmins({ club, onChanged, notify }) {
               {users && matches.length === 0 && <li className="muted">Nobody matches “{query}”.</li>}
               {matches.map((u) => (
                 <li key={u.id}>
-                  <span className="user-avatar" aria-hidden="true">
-                    {initials(u.name)}
-                  </span>
+                  <Avatar name={u.name} imageId={u.avatarId} />
                   <span className="people-name">
                     {u.name}
                     <small>

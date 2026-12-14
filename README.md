@@ -9,16 +9,19 @@ A full-stack platform where university students discover campus events, join clu
 ## Features
 
 - Sign up / log in (JWT, passwords hashed with bcrypt). Students give their student ID (letters, numbers and `/`) when they sign up
-- Account settings for every role: change name, email, student ID and password (changing the password logs out other devices)
-- Notifications: a bell in the top bar with an unread count, pop-up alerts for new ones, and settings to turn each kind off. Sent for new club events, event time / venue changes, cancellations, more time to register, registration confirmations, reminders a day before, full events (club admins), being made or removed as a club admin, role changes and account changes
+- Account settings for every role: profile picture, name, email, student ID and password (changing the password logs out other devices)
+- Notifications: a bell in the top bar with an unread count, pop-up alerts for new ones, and settings to turn each kind off. Sent for new club events, event time / venue changes, cancellations, more time to register, registration confirmations, reminders a day before, full events (club admins), being made or removed as a club admin, being removed from a club, a club being closed, role changes and account changes. Each one goes only to the people it is about
 - Three roles: **Student**, **Club admin**, **Super admin** (role-based access control)
 - Browse and search events, filter by club, see how many seats are left
 - Register for / cancel an event: seat limits are enforced with an atomic update, so two people can never take the last seat, and nobody can register twice (unique index)
 - Join / leave clubs
-- Everyone signs up as a student. The super admin creates the clubs and chooses each club's admins from the students; a club can have several admins
-- Club admins run only their own clubs: events, registration questions and deadlines, attendee lists, club details and gallery
+- Everyone signs up as a student. Each role has its own menu:
+  - **Student**: browse, join clubs, register for events, My space
+  - **Club admin** (a student a super admin chose; a club can have several): runs only their own clubs under *My clubs*: events, registration questions and deadlines, attendee lists, the Spotlight, club details and logo, gallery, and the club's members (see them, remove one)
+  - **Super admin**: does not join clubs or register for events. Creates and closes clubs, chooses each club's admins, edits club details, sees every club's members, events and registrations (and can remove an event), and manages every user
+- Clubs have a cover image and an optional square logo
 - Promotion and competition between clubs: a **Spotlight** on the home page (each club features one event), **Share** / WhatsApp buttons on club and event pages, and **Club rankings** with monthly and all-time points (10 per event, 2 per registration, 1 per gallery photo, 1 per member) and awards such as "Most events"
-- Integration tests (27) that run the real API against a real MongoDB, run in CI
+- Integration tests (31) that run the real API against a real MongoDB, run in CI
 
 ## Project structure
 
@@ -109,6 +112,7 @@ Every `git push` to `main` redeploys automatically.
 | POST | `/api/auth/login` | public | Log in, returns a JWT |
 | GET | `/api/me` | logged in | Current user, with notification settings |
 | PUT | `/api/me/profile` | logged in | Change name, email (needs the current password) and student ID |
+| PUT / DELETE | `/api/me/avatar` | logged in | Set (raw image bytes) / remove your profile picture |
 | PUT | `/api/me/password` | logged in | Change password; returns a new token |
 | PUT | `/api/me/notification-settings` | logged in | Turn kinds of notification on or off |
 | GET | `/api/me/notifications` | logged in | Latest notifications and the unread count |
@@ -117,21 +121,25 @@ Every `git push` to `main` redeploys automatically.
 | GET | `/api/me/events` | logged in | Events I registered for |
 | GET | `/api/me/clubs` | logged in | Clubs I joined |
 | GET | `/api/me/managed/clubs` | club admin | Clubs I manage |
-| GET | `/api/me/managed/events/:id/registrations` | club admin (own club) | Attendees of an event, with their answers |
+| GET | `/api/me/managed/events/:id/registrations` | club admin (own club), super admin | Attendees of an event, with their answers |
 | GET | `/api/clubs`, `/api/clubs/:id` | public | List clubs / view one club with its gallery |
 | GET | `/api/clubs/rankings?period=month\|all` | public | Clubs ranked by points |
-| POST | `/api/clubs` | super admin | Create a club (name, description, contact email, cover image) |
+| POST | `/api/clubs` | super admin | Create a club (name, description, contact email, cover image, optional logo) |
+| DELETE | `/api/clubs/:id` | super admin | Close a club: deletes it with its events, registrations and pictures |
+| GET | `/api/clubs/:id/members` | club admin (own club), super admin | The club's members |
+| DELETE | `/api/clubs/:id/members/:userId` | club admin (own club), super admin | Remove a member (not an admin) |
 | POST / DELETE | `/api/clubs/:id/admins[/:userId]` | super admin | Add / remove a club admin |
-| PUT | `/api/clubs/:id` | club admin (own club) | Edit club details |
+| PUT | `/api/clubs/:id` | club admin (own club), super admin | Edit club details; `logoImageId: null` removes the logo |
 | POST / DELETE | `/api/clubs/:id/gallery[/:photoId]` | club admin (own club) | Add / remove a gallery photo |
-| POST / DELETE | `/api/clubs/:id/join` | logged in | Join / leave a club |
+| POST / DELETE | `/api/clubs/:id/join` | student or club admin | Join / leave a club (a club's admins cannot leave it) |
 | GET | `/api/events?clubId=&q=` | public | List / search events |
 | GET | `/api/events/:id` | public | View an event |
 | POST | `/api/events` | club admin | Create an event (image, date and time, venue, maximum registrations, closing time, questions) |
-| PUT / DELETE | `/api/events/:id` | club admin (own club) | Edit / delete an event |
+| PUT | `/api/events/:id` | club admin (own club) | Edit an event |
+| DELETE | `/api/events/:id` | club admin (own club), super admin | Delete an event (registered students are told) |
 | PUT | `/api/events/:id/registration` | club admin (own club) | Close registration now, or extend it |
 | PUT | `/api/events/:id/feature` | club admin (own club) | Put the event in the home page Spotlight (one per club) |
-| POST / DELETE | `/api/events/:id/register` | logged in | Register (with answers) / cancel |
+| POST / DELETE | `/api/events/:id/register` | student or club admin | Register (with answers) / cancel |
 | POST | `/api/images` | club admin | Upload a JPG, PNG or WebP image (raw bytes, 3 MB max) |
 | GET | `/api/images/:id` | public | Get an image |
 | GET | `/api/admin/users` | super admin | List users, with the clubs each one runs |
@@ -141,9 +149,9 @@ Send the token as `Authorization: Bearer <token>`.
 
 ## Data model (MongoDB collections)
 
-- `users`: name, email (unique), studentId, password hash, role, tokenVersion, notificationSettings
+- `users`: name, email (unique), studentId, password hash, role, avatar → image, tokenVersion, notificationSettings
 - `clubs`: name, nameLower (unique), description, admins → [user], members → [user]
-- `clubs` also hold: contactEmail, coverImage → image, gallery → [{ image, caption, event }]
+- `clubs` also hold: contactEmail, coverImage → image, logo → image, gallery → [{ image, caption, event }]
 - `events`: title, description, eventDate, venue, capacity, seatsLeft, registrationDeadline, featured, image → image, fields (the extra registration questions), club → club
 - `registrations`: event → event, user → user, studentId, answers, createdAt (unique on event + user)
 - `notifications`: user → user, type, title, body, link, read (removed after 90 days)

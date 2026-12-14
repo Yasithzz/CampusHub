@@ -18,9 +18,12 @@ const clubSchema = new mongoose.Schema(
     description: { type: String, default: "", maxlength: 2000 },
     contactEmail: { type: String, default: "", maxlength: 200 },
     coverImage: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
+    // Square club picture shown next to the name. Optional.
+    logo: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
     gallery: [galleryItemSchema],
     // The students a super admin chose to run this club. A club can have several.
     admins: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    // Students who joined. Super admins are never members.
     members: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },
   { timestamps: true }

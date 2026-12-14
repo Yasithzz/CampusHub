@@ -16,6 +16,7 @@ const LABELS = {
   description: "Description",
   contactEmail: "Contact email",
   coverImageId: "Cover image",
+  logoImageId: "Club logo",
   title: "Event title",
   eventDate: "Date and time",
   venue: "Venue",
@@ -124,6 +125,8 @@ export const clubSchema = z.object({
     .max(2000),
   contactEmail: z.string().trim().toLowerCase().email("Enter a valid contact email").max(200),
   coverImageId: objectId,
+  // Optional square logo; null removes it.
+  logoImageId: z.preprocess((v) => (v === "" ? null : v), objectId.nullable().optional()),
 });
 
 // When editing a club the cover picture can stay as it is.

@@ -178,7 +178,7 @@ describe("CampusHub API", () => {
     const added = await call("POST", addUrl, { token: ctx.root, body: { userId: ctx.admin1Id } });
     assert.equal(added.status, 200);
     assert.deepEqual(added.data.adminIds, [ctx.admin1Id]);
-    assert.deepEqual(added.data.admins, [{ id: ctx.admin1Id, name: "Admin One" }]);
+    assert.deepEqual(added.data.admins, [{ id: ctx.admin1Id, name: "Admin One", avatarId: null }]);
     assert.equal(added.data.memberCount, 1, "admins are members too");
     ctx.club = added.data;
 
@@ -795,6 +795,115 @@ describe("CampusHub API", () => {
     assert.equal(club.admin, undefined);
     assert.deepEqual(club.admins.map(String), [String(adminId)]);
     await Club.collection.deleteOne({ _id: insertedId });
+  });
+
+  it("super admins look after clubs but do not run their events or join them", async () => {
+    const image = (await uploadImage(ctx.admin1)).data.id;
+    const body = { title: "Admin Night", eventDate: futureDate(6), venue: "Hall", capacity: 10, imageId: image, clubId: ctx.club.id };
+    assert.equal((await call("POST", "/api/events", { token: ctx.root, body })).status, 403, "super admins do not create events");
+    const event = (await call("POST", "/api/events", { token: ctx.admin1, body })).data;
+
+    assert.equal((await call("PUT", `/api/events/${event.id}`, { token: ctx.root, body })).status, 403);
+    assert.equal((await call("PUT", `/api/events/${event.id}/feature`, { token: ctx.root, body: { featured: true } })).status, 403);
+    const photo = (await uploadImage(ctx.root)).data.id;
+    assert.equal((await call("POST", `/api/clubs/${ctx.club.id}/gallery`, { token: ctx.root, body: { imageId: photo } })).status, 403);
+    assert.equal((await call("POST", `/api/clubs/${ctx.club.id}/join`, { token: ctx.root })).status, 400);
+    assert.equal((await call("POST", `/api/events/${event.id}/register`, { token: ctx.root, body: {} })).status, 403);
+
+    // They can still see who registered, and remove an event that breaks the rules.
+    assert.equal((await call("POST", `/api/events/${event.id}/register`, { token: ctx.nimal.token, body: {} })).status, 204);
+    assert.equal((await call("GET", `/api/me/managed/events/${event.id}/registrations`, { token: ctx.root })).data.list.length, 1);
+    assert.equal((await call("DELETE", `/api/events/${event.id}`, { token: ctx.root })).status, 204);
+    const told = (await call("GET", "/api/me/notifications", { token: ctx.nimal.token })).data.list[0];
+    assert.equal(told.type, "event_cancelled");
+    assert.match(told.body, /CampusHub admin/);
+
+    // Super admins who were members before are taken off the member lists.
+    const root = await User.findOne({ email: "root@test.lk" });
+    await Club.updateOne({ _id: ctx.club.id }, { $addToSet: { members: root._id } });
+    await upgradeData(mongoose.connection.db);
+    assert.equal(await Club.exists({ _id: ctx.club.id, members: root._id }), null);
+  });
+
+  it("club admins see and remove their club's members", async () => {
+    const url = `/api/clubs/${ctx.club.id}/members`;
+    await call("POST", `/api/clubs/${ctx.club.id}/join`, { token: ctx.nimal.token });
+    const list = await call("GET", url, { token: ctx.admin1 });
+    assert.equal(list.status, 200);
+    const nimal = list.data.find((m) => m.name === ctx.nimal.user.name);
+    assert.ok(nimal);
+    assert.equal(nimal.admin, false);
+    assert.equal(typeof nimal.registrations, "number");
+    assert.equal(list.data.find((m) => m.name === "Admin One").admin, true);
+
+    assert.equal((await call("GET", url, { token: ctx.kasun.token })).status, 403, "students cannot");
+    assert.equal((await call("GET", url, { token: ctx.root })).status, 200, "super admins can");
+
+    const admin1 = list.data.find((m) => m.name === "Admin One");
+    assert.equal((await call("DELETE", `${url}/${admin1.id}`, { token: ctx.admin1 })).status, 400, "admins are removed by a super admin");
+    assert.equal((await call("DELETE", `/api/clubs/${ctx.club.id}/join`, { token: ctx.admin1 })).status, 400, "an admin cannot leave their own club");
+    assert.equal((await call("DELETE", `${url}/${nimal.id}`, { token: ctx.admin1 })).status, 204);
+    assert.equal((await call("DELETE", `${url}/${nimal.id}`, { token: ctx.admin1 })).status, 404);
+    const told = (await call("GET", "/api/me/notifications", { token: ctx.nimal.token })).data.list[0];
+    assert.equal(told.type, "member_removed");
+    assert.ok(!(await call("GET", url, { token: ctx.admin1 })).data.some((m) => m.id === nimal.id));
+  });
+
+  it("clubs have an optional logo and everyone can set a profile picture", async () => {
+    const logo = (await uploadImage(ctx.admin1)).data.id;
+    const details = { name: "Chess Club", description: "Weekly games and friendly tournaments", contactEmail: "chess@test.lk" };
+    const put = (extra) => call("PUT", `/api/clubs/${ctx.club.id}`, { token: ctx.admin1, body: { ...details, ...extra } });
+    assert.equal((await put({ logoImageId: logo })).data.logoImageId, logo);
+    assert.equal((await put({})).data.logoImageId, logo, "leaving it out keeps the logo");
+    assert.equal((await call("GET", "/api/clubs")).data.find((c) => c.id === ctx.club.id).logoImageId, logo);
+    assert.equal((await put({ logoImageId: null })).data.logoImageId, null);
+    assert.equal((await fetch(`${base}/api/images/${logo}`)).status, 404, "a removed logo is deleted");
+
+    const avatar = (bytes, token = ctx.nimal.token) =>
+      fetch(`${base}/api/me/avatar`, {
+        method: "PUT",
+        headers: { "Content-Type": "image/jpeg", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: bytes,
+      }).then(async (res) => ({ status: res.status, data: await res.json() }));
+    assert.equal((await avatar(FAKE_JPEG, null)).status, 401);
+    assert.equal((await avatar(Buffer.from("not a picture at all, just some text"))).status, 400);
+    const first = await avatar(FAKE_JPEG);
+    assert.equal(first.status, 200);
+    assert.ok(first.data.avatarId);
+    assert.equal((await fetch(`${base}/api/images/${first.data.avatarId}`)).status, 200);
+    const second = await avatar(FAKE_JPEG);
+    assert.notEqual(second.data.avatarId, first.data.avatarId);
+    assert.equal((await fetch(`${base}/api/images/${first.data.avatarId}`)).status, 404, "the old picture is deleted");
+    const users = (await call("GET", "/api/admin/users", { token: ctx.root })).data;
+    assert.equal(users.find((u) => u.email === ctx.nimal.user.email).avatarId, second.data.avatarId);
+    const removed = await call("DELETE", "/api/me/avatar", { token: ctx.nimal.token });
+    assert.equal(removed.data.avatarId, null);
+  });
+
+  it("super admins close a club together with everything in it", async () => {
+    const cover = (await uploadImage(ctx.root)).data.id;
+    const club = (await call("POST", "/api/clubs", { token: ctx.root, body: { ...ctx.clubBody, name: "Temp Club", coverImageId: cover } })).data;
+    const nimalId = (await call("GET", "/api/me", { token: ctx.nimal.token })).data.id;
+    await call("POST", `/api/clubs/${club.id}/admins`, { token: ctx.root, body: { userId: nimalId } });
+    const image = (await uploadImage(ctx.nimal.token)).data.id;
+    const event = (
+      await call("POST", "/api/events", {
+        token: ctx.nimal.token,
+        body: { title: "Last Event", eventDate: futureDate(4), venue: "Hall", capacity: 5, imageId: image, clubId: club.id },
+      })
+    ).data;
+    await call("POST", `/api/clubs/${club.id}/join`, { token: ctx.kasun.token });
+    await call("POST", `/api/events/${event.id}/register`, { token: ctx.kasun.token, body: {} });
+
+    assert.equal((await call("DELETE", `/api/clubs/${club.id}`, { token: ctx.nimal.token })).status, 403, "club admins cannot");
+    assert.equal((await call("DELETE", `/api/clubs/${club.id}`, { token: ctx.root })).status, 204);
+    assert.equal((await call("GET", `/api/clubs/${club.id}`)).status, 404);
+    assert.equal(await Event.exists({ _id: event.id }), null);
+    assert.equal(await Registration.exists({ event: event.id }), null);
+    assert.equal((await fetch(`${base}/api/images/${cover}`)).status, 404);
+    assert.equal((await call("GET", "/api/me", { token: ctx.nimal.token })).data.role, "STUDENT", "no club left to run");
+    const told = (await call("GET", "/api/me/notifications", { token: ctx.kasun.token })).data.list[0];
+    assert.equal(told.type, "club_closed");
   });
 
   it("unknown API routes return JSON 404", async () => {

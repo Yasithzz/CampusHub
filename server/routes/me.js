@@ -1,7 +1,8 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import bcrypt from "bcryptjs";
 import Club from "../models/Club.js";
 import Event from "../models/Event.js";
+import Image from "../models/Image.js";
 import Notification from "../models/Notification.js";
 import Registration from "../models/Registration.js";
 import User from "../models/User.js";
@@ -17,6 +18,7 @@ import {
 import { accountDto, clubDto, eventDto, notificationDto } from "../serialize.js";
 import { notifySafely } from "../notify.js";
 import { formatWhen } from "../dates.js";
+import { MAX_IMAGE_BYTES, deleteImages, sniffImageType } from "../images.js";
 
 const router = Router();
 
@@ -62,6 +64,37 @@ router.put(
       });
     }
     res.json(accountDto(user));
+  })
+);
+
+// Profile picture: send the image bytes as the request body. Every role can set one.
+router.put(
+  "/avatar",
+  requireAuth,
+  express.raw({ type: () => true, limit: MAX_IMAGE_BYTES }),
+  asyncHandler(async (req, res) => {
+    const buf = req.body;
+    if (!Buffer.isBuffer(buf) || buf.length === 0) throw new HttpError(400, "Choose a picture to upload");
+    const contentType = sniffImageType(buf);
+    if (!contentType) throw new HttpError(400, "Only JPG, PNG or WebP images are allowed");
+    const image = await Image.create({ data: buf, contentType, size: buf.length, owner: req.user._id });
+    const old = req.user.avatar;
+    req.user.avatar = image._id;
+    await req.user.save();
+    await deleteImages([old]);
+    res.json(accountDto(req.user));
+  })
+);
+
+router.delete(
+  "/avatar",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const old = req.user.avatar;
+    req.user.avatar = undefined;
+    await req.user.save();
+    await deleteImages([old]);
+    res.json(accountDto(req.user));
   })
 );
 

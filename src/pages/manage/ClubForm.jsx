@@ -2,13 +2,14 @@ import { useState } from "react";
 import ImageInput from "../../components/ImageInput";
 import Notice from "../../components/Notice";
 
-/** Used both to create a club and to edit its details. Every field is required. */
+/** Used both to create a club and to edit its details. Every field but the logo is required. */
 export default function ClubForm({ initial, submitLabel, onSubmit, onCancel }) {
   const [values, setValues] = useState({
     name: initial?.name ?? "",
     description: initial?.description ?? "",
     contactEmail: initial?.contactEmail ?? "",
     coverImageId: initial?.coverImageId ?? "",
+    logoImageId: initial?.logoImageId ?? "",
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,7 +24,8 @@ export default function ClubForm({ initial, submitLabel, onSubmit, onCancel }) {
     setBusy(true);
     setError("");
     try {
-      await onSubmit(values);
+      // An empty logo is sent as null, which removes it.
+      await onSubmit({ ...values, logoImageId: values.logoImageId || null });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -62,6 +64,15 @@ export default function ClubForm({ initial, submitLabel, onSubmit, onCancel }) {
           onChange={(id) => setValues((v) => ({ ...v, coverImageId: id }))}
           recommended="1600 × 600 px (wide, about 3 : 1)"
           hint="Shown at the top of the club page."
+        />
+        <ImageInput
+          label="Club logo (optional)"
+          square={400}
+          value={values.logoImageId}
+          onChange={(id) => setValues((v) => ({ ...v, logoImageId: id }))}
+          onRemove={() => setValues((v) => ({ ...v, logoImageId: "" }))}
+          recommended="400 × 400 px (square)"
+          hint="The club's profile picture, shown next to its name. Without one, the club's initials are used."
         />
       </div>
       <div className="form-full">
