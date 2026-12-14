@@ -43,6 +43,14 @@ async function call(method, path, { token, body } = {}) {
   return { status: res.status, data };
 }
 
+/** Asks to join a club, and has one of its admins approve the request. */
+async function joinClub(token, clubId, adminToken) {
+  await call("POST", `/api/clubs/${clubId}/join`, { token });
+  const me = (await call("GET", "/api/me", { token })).data;
+  const res = await call("POST", `/api/clubs/${clubId}/requests/${me.id}/approve`, { token: adminToken });
+  assert.equal(res.status, 204);
+}
+
 const login = async (email, password) => (await call("POST", "/api/auth/login", { body: { email, password } })).data;
 const futureDate = (days) => new Date(Date.now() + days * 86400000).toISOString();
 
@@ -243,7 +251,16 @@ describe("CampusHub API", () => {
     assert.equal(full.status, 409);
     assert.match(full.data.message, /full/i);
 
-    assert.equal((await call("GET", `/api/events/${ctx.event.id}`)).data.registeredCount, 1);
+    const filled = (await call("GET", `/api/events/${ctx.event.id}`)).data;
+    assert.equal(filled.registeredCount, 1);
+    assert.equal(filled.full, true);
+    assert.equal(filled.registrationOpen, false, "a full event closes registration by itself");
+    const extend = await call("PUT", `/api/events/${ctx.event.id}/registration`, {
+      token: ctx.admin1,
+      body: { registrationDeadline: futureDate(1) },
+    });
+    assert.equal(extend.status, 400, "extending cannot reopen a full event");
+    assert.match(extend.data.message, /full/);
 
     const mine = await call("GET", "/api/me/events", { token: ctx.kasun.token });
     assert.equal(mine.data.length, 1);
@@ -251,7 +268,9 @@ describe("CampusHub API", () => {
 
     assert.equal((await call("DELETE", `/api/events/${ctx.event.id}/register`, { token: ctx.kasun.token })).status, 204);
     assert.equal((await call("DELETE", `/api/events/${ctx.event.id}/register`, { token: ctx.kasun.token })).status, 404);
-    assert.equal((await call("GET", `/api/events/${ctx.event.id}`)).data.registeredCount, 0);
+    const freed = (await call("GET", `/api/events/${ctx.event.id}`)).data;
+    assert.equal(freed.registeredCount, 0);
+    assert.equal(freed.registrationOpen, true, "a cancelled place opens registration again");
 
     assert.equal((await call("POST", `/api/events/${ctx.event.id}/register`, { token: nimal.token })).status, 204);
     ctx.nimal = nimal;
@@ -330,13 +349,58 @@ describe("CampusHub API", () => {
     assert.equal(below.status, 400);
   });
 
-  it("joins and leaves clubs", async () => {
+  it("students ask to join, a club admin approves, and they can leave", async () => {
+    const join = (token = ctx.kasun.token) => call("POST", `/api/clubs/${ctx.club.id}/join`, { token });
+    const requests = (token = ctx.admin1) => call("GET", `/api/clubs/${ctx.club.id}/requests`, { token });
+    const decide = (decision, token = ctx.admin1) =>
+      call("POST", `/api/clubs/${ctx.club.id}/requests/${ctx.kasun.user.id}/${decision}`, { token });
+    const chess = async () => (await call("GET", "/api/clubs", { token: ctx.kasun.token })).data[0];
+
     assert.equal((await call("POST", `/api/clubs/${ctx.club.id}/join`)).status, 401);
-    assert.equal((await call("POST", `/api/clubs/${ctx.club.id}/join`, { token: ctx.kasun.token })).status, 204);
-    assert.equal((await call("POST", `/api/clubs/${ctx.club.id}/join`, { token: ctx.kasun.token })).status, 204);
+    const asked = await join();
+    assert.equal(asked.status, 202);
+    assert.equal(asked.data.status, "requested");
+    assert.equal((await join()).status, 202, "asking twice is harmless");
+    let club = await chess();
+    assert.equal(club.member, false, "not a member until approved");
+    assert.equal(club.requested, true);
+    assert.equal(club.memberCount, 1);
+    assert.equal(club.requestCount, 0, "students do not see the waiting list");
+
+    const waiting = await requests();
+    assert.deepEqual(waiting.data.map((r) => r.name), [ctx.kasun.user.name]);
+    assert.equal((await call("GET", "/api/me/managed/clubs", { token: ctx.admin1 })).data[0].requestCount, 1);
+    assert.equal((await requests(ctx.kasun.token)).status, 403);
+    assert.equal((await requests(ctx.root)).status, 200, "super admins can look");
+    assert.equal((await decide("approve", ctx.root)).status, 403, "only the club's admins decide");
+    assert.equal((await decide("approve", ctx.admin2)).status, 403);
+    const asks = (await call("GET", "/api/me/notifications", { token: ctx.admin1 })).data.list;
+    assert.ok(asks.some((n) => n.type === "join_request" && n.title.includes(ctx.kasun.user.name)), "the club's admins are told");
+
+    // Declined: not a member, and told so.
+    assert.equal((await decide("decline")).status, 204);
+    assert.equal((await decide("decline")).status, 404, "already handled");
+    club = await chess();
+    assert.equal(club.member, false);
+    assert.equal(club.requested, false);
+    let mine = (await call("GET", "/api/me/notifications", { token: ctx.kasun.token })).data.list;
+    assert.equal(mine[0].type, "join_declined");
+
+    // Taking back a request.
+    await join();
+    assert.equal((await call("DELETE", `/api/clubs/${ctx.club.id}/join`, { token: ctx.kasun.token })).status, 204);
+    assert.equal((await chess()).requested, false);
+    assert.deepEqual((await requests()).data, []);
+
+    // Approved: now a member.
+    await join();
+    assert.equal((await decide("approve")).status, 204);
+    mine = (await call("GET", "/api/me/notifications", { token: ctx.kasun.token })).data.list;
+    assert.equal(mine[0].type, "join_approved");
+    assert.equal((await join()).data.status, "member");
 
     let clubs = await call("GET", "/api/clubs", { token: ctx.kasun.token });
-    assert.equal(clubs.data[0].memberCount, 2); // admin + kasun, joining twice does not double count
+    assert.equal(clubs.data[0].memberCount, 2); // admin + kasun
     assert.equal(clubs.data[0].member, true);
     assert.equal((await call("GET", "/api/clubs")).data[0].member, false);
     assert.equal((await call("GET", "/api/me/clubs", { token: ctx.kasun.token })).data.length, 1);
@@ -518,6 +582,14 @@ describe("CampusHub API", () => {
   });
 
   it("registration closes at the deadline and can be extended", async () => {
+    const image = (await uploadImage(ctx.admin1)).data.id;
+    const pastClose = await call("POST", "/api/events", {
+      token: ctx.admin1,
+      body: { title: "Late", eventDate: futureDate(5), registrationDeadline: futureDate(-1), venue: "Hall", capacity: 5, imageId: image, clubId: ctx.club.id },
+    });
+    assert.equal(pastClose.status, 400, "a new event cannot open with a closing time that already passed");
+    assert.match(pastClose.data.message, /already passed/);
+
     const created = await call("POST", "/api/events", {
       token: ctx.admin1,
       body: { title: "Deadline test", eventDate: futureDate(10), registrationDeadline: futureDate(5), venue: "Hall",
@@ -621,9 +693,7 @@ describe("CampusHub API", () => {
     const notes = async (token) => (await call("GET", "/api/me/notifications", { token })).data;
     const types = async (token) => (await notes(token)).list.map((n) => n.type);
 
-    for (const t of [mala, pala]) {
-      assert.equal((await call("POST", `/api/clubs/${ctx.club.id}/join`, { token: t })).status, 204);
-    }
+    for (const t of [mala, pala]) await joinClub(t, ctx.club.id, ctx.admin1);
     await call("PUT", "/api/me/notification-settings", { token: pala, body: { newEvents: false } });
 
     const image = (await uploadImage(ctx.admin1)).data.id;
@@ -634,7 +704,7 @@ describe("CampusHub API", () => {
     assert.equal(malaNew.title, "New event from Chess Club: Robotics night");
     assert.equal(malaNew.link, `/events/${event.id}`);
     assert.equal(malaNew.read, false);
-    assert.deepEqual(await types(pala), [], "Pala turned new-event notifications off");
+    assert.deepEqual(await types(pala), ["join_approved"], "Pala turned new-event notifications off");
     assert.ok(!(await types(ctx.admin1)).includes("new_event"), "the admin who made it is not told");
 
     assert.equal((await call("POST", `/api/events/${event.id}/register`, { token: mala })).status, 204);
@@ -656,7 +726,7 @@ describe("CampusHub API", () => {
     })).data;
     await call("PUT", `/api/events/${second.id}/registration`, { token: ctx.admin1, body: { registrationDeadline: futureDate(4) } });
     assert.equal((await types(mala))[0], "registration_extended");
-    assert.deepEqual(await types(pala), [], "Pala turned these off too");
+    assert.deepEqual(await types(pala), ["join_approved"], "Pala turned these off too");
 
     // A reminder appears once for an event starting within a day.
     const soon = (await call("POST", "/api/events", {
@@ -677,7 +747,7 @@ describe("CampusHub API", () => {
     const palaId = (await call("GET", "/api/me", { token: pala })).data.id;
     await call("POST", `/api/clubs/${ctx.club.id}/admins`, { token: ctx.root, body: { userId: palaId } });
     await call("POST", `/api/clubs/${ctx.club.id}/admins`, { token: ctx.root, body: { userId: palaId } });
-    const made = (await notes(pala)).list;
+    const made = (await notes(pala)).list.filter((n) => n.type === "club_admin");
     assert.deepEqual(made.map((n) => n.title), ["You are now an admin of Chess Club"]);
     assert.equal(made[0].link, `/manage?club=${ctx.club.id}`);
     await call("DELETE", `/api/clubs/${ctx.club.id}/admins/${palaId}`, { token: ctx.root });
@@ -827,7 +897,7 @@ describe("CampusHub API", () => {
 
   it("club admins see and remove their club's members", async () => {
     const url = `/api/clubs/${ctx.club.id}/members`;
-    await call("POST", `/api/clubs/${ctx.club.id}/join`, { token: ctx.nimal.token });
+    await joinClub(ctx.nimal.token, ctx.club.id, ctx.admin1);
     const list = await call("GET", url, { token: ctx.admin1 });
     assert.equal(list.status, 200);
     const nimal = list.data.find((m) => m.name === ctx.nimal.user.name);
@@ -892,7 +962,7 @@ describe("CampusHub API", () => {
         body: { title: "Last Event", eventDate: futureDate(4), venue: "Hall", capacity: 5, imageId: image, clubId: club.id },
       })
     ).data;
-    await call("POST", `/api/clubs/${club.id}/join`, { token: ctx.kasun.token });
+    await joinClub(ctx.kasun.token, club.id, ctx.nimal.token);
     await call("POST", `/api/events/${event.id}/register`, { token: ctx.kasun.token, body: {} });
 
     assert.equal((await call("DELETE", `/api/clubs/${club.id}`, { token: ctx.nimal.token })).status, 403, "club admins cannot");
@@ -904,6 +974,63 @@ describe("CampusHub API", () => {
     assert.equal((await call("GET", "/api/me", { token: ctx.nimal.token })).data.role, "STUDENT", "no club left to run");
     const told = (await call("GET", "/api/me/notifications", { token: ctx.kasun.token })).data.list[0];
     assert.equal(told.type, "club_closed");
+  });
+
+  it("club admins postpone or cancel an event, and registered students are told", async () => {
+    const image = (await uploadImage(ctx.admin1)).data.id;
+    const body = { title: "Quiz Night", eventDate: futureDate(5), registrationDeadline: futureDate(4), venue: "Hall", capacity: 10, imageId: image, clubId: ctx.club.id };
+    const event = (await call("POST", "/api/events", { token: ctx.admin1, body })).data;
+    await call("POST", `/api/events/${event.id}/register`, { token: ctx.nimal.token, body: {} });
+    const latest = async () => (await call("GET", "/api/me/notifications", { token: ctx.nimal.token })).data.list[0];
+    const postpone = (payload, token = ctx.admin1) => call("PUT", `/api/events/${event.id}/postpone`, { token, body: payload });
+
+    // Postpone
+    assert.equal((await postpone({ eventDate: futureDate(9) }, ctx.root)).status, 403, "only the club's admins");
+    assert.equal((await postpone({ eventDate: futureDate(9) }, ctx.kasun.token)).status, 403);
+    assert.equal((await postpone({ eventDate: futureDate(3) })).status, 400, "must be later than the current date");
+    assert.equal((await postpone({})).status, 400);
+    const newDate = futureDate(12);
+    const moved = await postpone({ eventDate: newDate, reason: "The hall is booked" });
+    assert.equal(moved.status, 200);
+    assert.equal(moved.data.eventDate, newDate);
+    assert.equal(moved.data.postponedFrom, event.eventDate, "remembers the first date");
+    assert.equal(moved.data.postponeReason, "The hall is booked");
+    assert.equal(moved.data.registrationOpen, true, "the old closing time is kept while it is still ahead");
+    assert.equal(moved.data.registeredCount, 1, "registrations are kept");
+    let note = await latest();
+    assert.equal(note.type, "event_postponed");
+    assert.match(note.body, /The hall is booked/);
+
+    // Postponing again keeps the very first date.
+    const firstDate = moved.data.postponedFrom;
+    const newClose = futureDate(13);
+    const again = await postpone({ eventDate: futureDate(14), registrationDeadline: newClose });
+    assert.equal(again.data.postponedFrom, firstDate);
+    assert.equal(again.data.registrationDeadline, newClose);
+
+    // Cancel
+    const cancel = (token = ctx.admin1) => call("PUT", `/api/events/${event.id}/cancel`, { token, body: { reason: "Speaker is ill" } });
+    assert.equal((await cancel(ctx.kasun.token)).status, 403);
+    const cancelled = await cancel();
+    assert.equal(cancelled.status, 200);
+    assert.equal(cancelled.data.cancelled, true);
+    assert.equal(cancelled.data.cancelReason, "Speaker is ill");
+    assert.equal(cancelled.data.registrationOpen, false);
+    note = await latest();
+    assert.equal(note.type, "event_cancelled");
+    assert.match(note.body, /Speaker is ill/);
+    assert.equal((await cancel()).status, 400, "already cancelled");
+
+    // A cancelled event stays visible but cannot be changed or joined.
+    assert.equal((await call("GET", `/api/events/${event.id}`)).data.cancelled, true);
+    assert.equal((await postpone({ eventDate: futureDate(20) })).status, 400);
+    assert.equal((await call("PUT", `/api/events/${event.id}`, { token: ctx.admin1, body })).status, 400);
+    assert.equal((await call("PUT", `/api/events/${event.id}/feature`, { token: ctx.admin1, body: { featured: true } })).status, 400);
+    assert.equal((await call("POST", `/api/events/${event.id}/register`, { token: ctx.kasun.token, body: {} })).status, 400);
+
+    // Deleting it afterwards does not send a second notice.
+    assert.equal((await call("DELETE", `/api/events/${event.id}`, { token: ctx.admin1 })).status, 204);
+    assert.equal((await latest()).id, note.id);
   });
 
   it("unknown API routes return JSON 404", async () => {

@@ -10,18 +10,18 @@ A full-stack platform where university students discover campus events, join clu
 
 - Sign up / log in (JWT, passwords hashed with bcrypt). Students give their student ID (letters, numbers and `/`) when they sign up
 - Account settings for every role: profile picture, name, email, student ID and password (changing the password logs out other devices)
-- Notifications: a bell in the top bar with an unread count, pop-up alerts for new ones, and settings to turn each kind off. Sent for new club events, event time / venue changes, cancellations, more time to register, registration confirmations, reminders a day before, full events (club admins), being made or removed as a club admin, being removed from a club, a club being closed, role changes and account changes. Each one goes only to the people it is about
+- Notifications: a bell in the top bar with an unread count, pop-up alerts for new ones, and settings to turn each kind off. Sent for new club events, event time / venue changes, postponed and cancelled events (with the reason), more time to register, registration confirmations, reminders a day before, full events (club admins), being made or removed as a club admin, join requests (club admins), a join request being approved or declined, being removed from a club, a club being closed, role changes and account changes. Each one goes only to the people it is about
 - Three roles: **Student**, **Club admin**, **Super admin** (role-based access control)
 - Browse and search events, filter by club, see how many seats are left
-- Register for / cancel an event: seat limits are enforced with an atomic update, so two people can never take the last seat, and nobody can register twice (unique index)
-- Join / leave clubs
+- Register for / cancel an event: seat limits are enforced with an atomic update, so two people can never take the last seat, and nobody can register twice (unique index). When the last seat is taken, registration closes by itself (and opens again if someone cancels before the closing time)
+- Joining a club: a student asks to join, and one of the club's admins approves or declines (the student is told either way). Students can take back a waiting request, or leave a club
 - Everyone signs up as a student. Each role has its own menu:
   - **Student**: browse, join clubs, register for events, My space
-  - **Club admin** (a student a super admin chose; a club can have several): runs only their own clubs under *My clubs*: events, registration questions and deadlines, attendee lists, the Spotlight, club details and logo, gallery, and the club's members (see them, remove one)
+  - **Club admin** (a student a super admin chose; a club can have several): runs only their own clubs under *My clubs*: events (create, edit, postpone with a new date, cancel with a reason), registration questions and deadlines, attendee lists, the Spotlight, club details and logo, gallery, the club's members (approve or decline join requests, remove a member)
   - **Super admin**: does not join clubs or register for events. Creates and closes clubs, chooses each club's admins, edits club details, sees every club's members, events and registrations (and can remove an event), and manages every user
 - Clubs have a cover image and an optional square logo
 - Promotion and competition between clubs: a **Spotlight** on the home page (each club features one event), **Share** / WhatsApp buttons on club and event pages, and **Club rankings** with monthly and all-time points (10 per event, 2 per registration, 1 per gallery photo, 1 per member) and awards such as "Most events"
-- Integration tests (31) that run the real API against a real MongoDB, run in CI
+- Integration tests (32) that run the real API against a real MongoDB, run in CI
 
 ## Project structure
 
@@ -131,11 +131,15 @@ Every `git push` to `main` redeploys automatically.
 | POST / DELETE | `/api/clubs/:id/admins[/:userId]` | super admin | Add / remove a club admin |
 | PUT | `/api/clubs/:id` | club admin (own club), super admin | Edit club details; `logoImageId: null` removes the logo |
 | POST / DELETE | `/api/clubs/:id/gallery[/:photoId]` | club admin (own club) | Add / remove a gallery photo |
-| POST / DELETE | `/api/clubs/:id/join` | student or club admin | Join / leave a club (a club's admins cannot leave it) |
+| POST / DELETE | `/api/clubs/:id/join` | student or club admin | Ask to join (202, waits for approval) / take back the request or leave (a club's admins cannot leave it) |
+| GET | `/api/clubs/:id/requests` | club admin (own club), super admin | Students waiting to join |
+| POST | `/api/clubs/:id/requests/:userId/approve` or `/decline` | club admin (own club) | Approve or decline a join request |
 | GET | `/api/events?clubId=&q=` | public | List / search events |
 | GET | `/api/events/:id` | public | View an event |
 | POST | `/api/events` | club admin | Create an event (image, date and time, venue, maximum registrations, closing time, questions) |
 | PUT | `/api/events/:id` | club admin (own club) | Edit an event |
+| PUT | `/api/events/:id/postpone` | club admin (own club) | Move to a later date (`eventDate`, optional `registrationDeadline` and `reason`); registrations are kept and registered students are told |
+| PUT | `/api/events/:id/cancel` | club admin (own club) | Cancel (optional `reason`); the event stays visible, marked cancelled, and registered students are told |
 | DELETE | `/api/events/:id` | club admin (own club), super admin | Delete an event (registered students are told) |
 | PUT | `/api/events/:id/registration` | club admin (own club) | Close registration now, or extend it |
 | PUT | `/api/events/:id/feature` | club admin (own club) | Put the event in the home page Spotlight (one per club) |
@@ -151,8 +155,8 @@ Send the token as `Authorization: Bearer <token>`.
 
 - `users`: name, email (unique), studentId, password hash, role, avatar → image, tokenVersion, notificationSettings
 - `clubs`: name, nameLower (unique), description, admins → [user], members → [user]
-- `clubs` also hold: contactEmail, coverImage → image, logo → image, gallery → [{ image, caption, event }]
-- `events`: title, description, eventDate, venue, capacity, seatsLeft, registrationDeadline, featured, image → image, fields (the extra registration questions), club → club
+- `clubs` also hold: contactEmail, coverImage → image, logo → image, joinRequests → [{ user, createdAt }], gallery → [{ image, caption, event }]
+- `events`: title, description, eventDate, venue, capacity, seatsLeft, registrationDeadline, featured, cancelled, cancelReason, postponedFrom, postponeReason, image → image, fields (the extra registration questions), club → club
 - `registrations`: event → event, user → user, studentId, answers, createdAt (unique on event + user)
 - `notifications`: user → user, type, title, body, link, read (removed after 90 days)
 - `images`: the picture bytes and type. Pictures are stored in MongoDB, so no extra storage service is needed (the browser shrinks them before upload)

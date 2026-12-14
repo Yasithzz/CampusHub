@@ -10,9 +10,11 @@ const PREFERENCE_OF = {
   registration_extended: "newEvents",
   event_changed: "eventUpdates",
   event_cancelled: "eventUpdates",
+  event_postponed: "eventUpdates",
   registered: "registrations",
   reminder: "reminders",
   event_full: "clubActivity",
+  join_request: "clubActivity",
   club_created: "clubActivity",
   // club_admin, club_closed and member_removed change what the person can do, so they are always sent.
 };

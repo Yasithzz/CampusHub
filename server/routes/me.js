@@ -141,12 +141,13 @@ async function addReminders(user) {
   const registrations = await Registration.find({ user: user._id }, { event: 1 }).lean();
   if (registrations.length === 0) return;
   const events = await Event.find(
-    { _id: { $in: registrations.map((r) => r.event) }, eventDate: { $gt: now, $lte: soon } },
+    { _id: { $in: registrations.map((r) => r.event) }, eventDate: { $gt: now, $lte: soon }, cancelled: { $ne: true } },
     { title: 1, eventDate: 1, venue: 1 }
   ).lean();
   for (const event of events) {
+    // The date is part of the key, so a postponed event gets a new reminder.
     await Notification.updateOne(
-      { user: user._id, key: `reminder:${event._id}` },
+      { user: user._id, key: `reminder:${event._id}:${event.eventDate.getTime()}` },
       {
         $setOnInsert: {
           type: "reminder",

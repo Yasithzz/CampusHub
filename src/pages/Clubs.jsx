@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
 import ClubCard from "../components/ClubCard";
+import JoinButton from "../components/JoinButton";
 import Notice from "../components/Notice";
 
 const loadClubs = () => api.get("/clubs");
@@ -14,23 +15,15 @@ export default function Clubs() {
   const [actionError, setActionError] = useState("");
   const error = actionError || loadError;
 
-  const toggle = async (club) => {
-    setActionError("");
-    try {
-      if (club.member) await api.del(`/clubs/${club.id}/join`);
-      else await api.post(`/clubs/${club.id}/join`);
-      reload();
-    } catch (e) {
-      setActionError(e.message);
-    }
-  };
-
   return (
     <>
       <header className="page-head page-head-row">
         <div>
           <h1>Clubs</h1>
-          <p className="lead">Find your people. Join a club to stay close to the events it runs.</p>
+          <p className="lead">
+            Find your people. Ask to join a club, and once one of its admins approves you, you will hear about every
+            event it runs.
+          </p>
         </div>
         <Link to="/clubs/rankings" className="btn btn-ghost">
           🏆 Club rankings
@@ -55,13 +48,7 @@ export default function Clubs() {
                 Manage club
               </Link>
             ) : user ? (
-              <button
-                type="button"
-                className={club.member ? "btn btn-ghost btn-small" : "btn btn-primary btn-small"}
-                onClick={() => toggle(club)}
-              >
-                {club.member ? "Leave club" : "Join club"}
-              </button>
+              <JoinButton club={club} onChanged={reload} onError={setActionError} small />
             ) : (
               <Link to="/login" state={{ from: "/clubs" }} className="btn btn-primary btn-small">
                 Log in to join

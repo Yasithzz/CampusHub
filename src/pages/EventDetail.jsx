@@ -124,7 +124,14 @@ export default function EventDetail() {
   };
 
   let box;
-  if (past) {
+  if (event.cancelled) {
+    box = (
+      <p className="box-note">
+        This event was cancelled{registered ? ", so your registration no longer counts" : ""}. Look for other events
+        from {event.clubName}.
+      </p>
+    );
+  } else if (past) {
     box = <p className="box-note">This event has finished.</p>;
   } else if (!user) {
     box = (
@@ -161,10 +168,15 @@ export default function EventDetail() {
         </button>
       </>
     );
+  } else if (left === 0) {
+    box = (
+      <p className="box-note">
+        This event is full, so registration is closed. If someone cancels, a place opens again until registration
+        closes.
+      </p>
+    );
   } else if (!event.registrationOpen) {
     box = <p className="box-note">Registration for this event is closed.</p>;
-  } else if (left === 0) {
-    box = <p className="box-note">This event is full.</p>;
   } else {
     box = (
       <form onSubmit={register}>
@@ -209,6 +221,21 @@ export default function EventDetail() {
               {event.clubName}
             </Link>
             <h1>{event.title}</h1>
+            {event.cancelled && (
+              <div className="event-alert cancelled" role="status">
+                <strong>This event was cancelled.</strong>
+                {event.cancelReason && <span>Reason: {event.cancelReason}</span>}
+              </div>
+            )}
+            {!event.cancelled && event.postponedFrom && !past && (
+              <div className="event-alert postponed" role="status">
+                <strong>Postponed to {formatShort(event.eventDate)}.</strong>
+                <span>
+                  It was first planned for {formatShort(event.postponedFrom)}. Registrations were kept.
+                  {event.postponeReason && ` Reason: ${event.postponeReason}`}
+                </span>
+              </div>
+            )}
             {canManageClub(user, club) && (
               <p>
                 <Link to={`/manage?club=${club.id}`} className="btn btn-ghost btn-small">
@@ -251,13 +278,15 @@ export default function EventDetail() {
                     {left} of {event.capacity} left
                   </dd>
                 </div>
-                {!past && (
+                {!past && !event.cancelled && (
                   <div>
                     <dt>Registration</dt>
                     <dd>
                       {event.registrationOpen
                         ? `Open until ${formatShort(event.registrationDeadline)}`
-                        : "Closed"}
+                        : left === 0
+                          ? "Closed: the event is full"
+                          : "Closed"}
                     </dd>
                   </div>
                 )}
@@ -265,7 +294,7 @@ export default function EventDetail() {
               <Notice>{actionError}</Notice>
               <Notice type="success">{notice}</Notice>
               {box}
-              {!past && (
+              {!past && !event.cancelled && (
                 <>
                   <p className="share-label">Tell your friends</p>
                   <ShareButton

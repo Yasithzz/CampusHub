@@ -98,7 +98,7 @@ export default function EventRegistrations() {
           <dt>Registration</dt>
           <dd>
             {closed ? (
-              <span className="badge badge-closed">Closed</span>
+              <span className="badge badge-closed">{event.full ? "Closed: full" : "Closed"}</span>
             ) : (
               <span className="badge badge-open">Open until {formatShort(event.registrationDeadline)}</span>
             )}

@@ -10,6 +10,7 @@ const ICONS = {
   registration_extended: "⏳",
   event_changed: "↻",
   event_cancelled: "✕",
+  event_postponed: "⇢",
   registered: "✓",
   reminder: "⏰",
   event_full: "●",
@@ -17,6 +18,9 @@ const ICONS = {
   club_admin: "★",
   club_closed: "✕",
   member_removed: "−",
+  join_request: "?",
+  join_approved: "✓",
+  join_declined: "✕",
   role_changed: "★",
   security: "!",
 };

@@ -6,6 +6,7 @@ import { useLoad } from "../useLoad";
 import { canManageClub, isPast, namesList } from "../utils";
 import Avatar from "../components/Avatar";
 import ShareButton from "../components/ShareButton";
+import JoinButton from "../components/JoinButton";
 import EventRow from "../components/EventRow";
 import Gallery from "../components/Gallery";
 import Notice from "../components/Notice";
@@ -46,17 +47,6 @@ export default function ClubDetail() {
   const isSuper = user?.role === "SUPER_ADMIN";
   const runsIt = Boolean(user) && club.adminIds.includes(user.id);
 
-  const toggle = async () => {
-    setActionError("");
-    try {
-      if (club.member) await api.del(`/clubs/${club.id}/join`);
-      else await api.post(`/clubs/${club.id}/join`);
-      reload();
-    } catch (e) {
-      setActionError(e.message);
-    }
-  };
-
   return (
     <>
       <Link to="/clubs" className="back-link">
@@ -95,9 +85,7 @@ export default function ClubDetail() {
                 Log in to join
               </Link>
             ) : isSuper || runsIt ? null : (
-              <button type="button" className={club.member ? "btn btn-ghost" : "btn btn-primary"} onClick={toggle}>
-                {club.member ? "Leave club" : "Join club"}
-              </button>
+              <JoinButton club={club} onChanged={reload} onError={setActionError} />
             )}
           </div>
         </div>

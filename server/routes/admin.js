@@ -42,7 +42,10 @@ async function setAdminClubs(user, clubIds) {
 
   await Club.updateMany({ _id: { $in: removed.map((c) => c._id) } }, { $pull: { admins: user._id } });
   // Admins are members too, so the club shows up in their My space.
-  await Club.updateMany({ _id: { $in: ids } }, { $addToSet: { admins: user._id, members: user._id } });
+  await Club.updateMany(
+    { _id: { $in: ids } },
+    { $addToSet: { admins: user._id, members: user._id }, $pull: { joinRequests: { user: user._id } } }
+  );
   const oldRole = user.role;
   user.role = "CLUB_ADMIN";
   await user.save();
@@ -94,7 +97,12 @@ router.put(
     // Either way they stop being a club admin: students run no club, super admins oversee them all.
     const { modifiedCount } = await Club.updateMany({ admins: user._id }, { $pull: { admins: user._id } });
     // Super admins are not club members.
-    if (role === "SUPER_ADMIN") await Club.updateMany({ members: user._id }, { $pull: { members: user._id } });
+    if (role === "SUPER_ADMIN") {
+      await Club.updateMany(
+        { $or: [{ members: user._id }, { "joinRequests.user": user._id }] },
+        { $pull: { members: user._id, joinRequests: { user: user._id } } }
+      );
+    }
     const oldRole = user.role;
     user.role = role;
     await user.save();

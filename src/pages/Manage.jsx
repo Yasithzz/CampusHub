@@ -157,6 +157,11 @@ export default function Manage() {
                 onClick={() => go({ tab: key, club: club.id })}
               >
                 {label}
+                {key === "members" && club.requestCount > 0 && (
+                  <span className="tab-count" aria-label={`, ${club.requestCount} waiting to join`}>
+                    {club.requestCount}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -204,6 +209,7 @@ function ClubsOverview({ clubs, onOpen }) {
               <th>Club</th>
               <th>Run by</th>
               <th className="num">Members</th>
+              <th className="num">Waiting to join</th>
               <th>
                 <span className="sr-only">Actions</span>
               </th>
@@ -222,6 +228,7 @@ function ClubsOverview({ clubs, onOpen }) {
                   {c.admins.length ? namesList(c.admins) : <span className="badge badge-warn">No admin yet</span>}
                 </td>
                 <td className="num">{c.memberCount}</td>
+                <td className="num">{c.requestCount || <span className="muted">—</span>}</td>
                 <td className="cell-actions">
                   <button type="button" className="btn btn-ghost btn-small" onClick={() => onOpen(c.id)}>
                     Manage

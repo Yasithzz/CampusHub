@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { useLoad } from "../../useLoad";
-import { isPast, toInputValue } from "../../utils";
+import { formatShort, isPast, toInputValue } from "../../utils";
 import EventRow from "../../components/EventRow";
 import Notice from "../../components/Notice";
 import EventForm from "./EventForm";
@@ -18,6 +18,8 @@ export default function ManageEvents({ club, notify, oversee = false }) {
   const { data: events, error: loadError, reload } = useLoad(loader);
   const [editing, setEditing] = useState(null); // null: form closed, {}: new event, event: editing it
   const [extending, setExtending] = useState(null); // { id, value }
+  const [postponing, setPostponing] = useState(null); // { id, eventDate, registrationDeadline, reason }
+  const [cancelling, setCancelling] = useState(null); // { id, reason }
   const [actionError, setActionError] = useState("");
   const error = actionError || loadError;
 
@@ -65,6 +67,125 @@ export default function ManageEvents({ club, notify, oversee = false }) {
 
   const actions = (event) => {
     const finished = isPast(event.eventDate);
+    if (postponing?.id === event.id) {
+      return (
+        <form
+          className="inline-form wide"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (new Date(postponing.eventDate) <= new Date(event.eventDate)) {
+              setActionError(`Choose a date after the current one (${formatShort(event.eventDate)}).`);
+              return;
+            }
+            const ok = await run(
+              () =>
+                api.put(`/events/${event.id}/postpone`, {
+                  eventDate: new Date(postponing.eventDate).toISOString(),
+                  registrationDeadline: postponing.registrationDeadline
+                    ? new Date(postponing.registrationDeadline).toISOString()
+                    : null,
+                  reason: postponing.reason,
+                }),
+              `"${event.title}" was postponed. Everyone registered was told the new date.`
+            );
+            if (ok) setPostponing(null);
+          }}
+        >
+          <p className="inline-form-title">Postpone to a later date. Registrations are kept.</p>
+          <label className="field">
+            <span>New date and time</span>
+            <input
+              type="datetime-local"
+              required
+              value={postponing.eventDate}
+              onChange={(e) => setPostponing({ ...postponing, eventDate: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>Registration closes (optional)</span>
+            <input
+              type="datetime-local"
+              max={postponing.eventDate || undefined}
+              value={postponing.registrationDeadline}
+              onChange={(e) => setPostponing({ ...postponing, registrationDeadline: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>Reason (optional, sent to students)</span>
+            <input
+              maxLength={300}
+              value={postponing.reason}
+              placeholder="e.g. The hall is not available that day"
+              onChange={(e) => setPostponing({ ...postponing, reason: e.target.value })}
+            />
+          </label>
+          <div className="form-actions">
+            <button type="submit" className="btn btn-primary btn-small">
+              Postpone event
+            </button>
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => setPostponing(null)}>
+              Back
+            </button>
+          </div>
+        </form>
+      );
+    }
+    if (cancelling?.id === event.id) {
+      return (
+        <form
+          className="inline-form wide"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const ok = await run(
+              () => api.put(`/events/${event.id}/cancel`, { reason: cancelling.reason }),
+              `"${event.title}" was cancelled. Everyone registered was told.`
+            );
+            if (ok) setCancelling(null);
+          }}
+        >
+          <p className="inline-form-title">
+            Cancel this event? It stays on the site marked “Cancelled”, and the {event.registeredCount}{" "}
+            {event.registeredCount === 1 ? "person" : "people"} registered will get a notification.
+          </p>
+          <label className="field">
+            <span>Reason (optional, sent to students)</span>
+            <input
+              maxLength={300}
+              value={cancelling.reason}
+              placeholder="e.g. The speaker cannot come"
+              onChange={(e) => setCancelling({ ...cancelling, reason: e.target.value })}
+            />
+          </label>
+          <div className="form-actions">
+            <button type="submit" className="btn btn-danger btn-small">
+              Cancel event
+            </button>
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => setCancelling(null)}>
+              Back
+            </button>
+          </div>
+        </form>
+      );
+    }
+    if (event.cancelled) {
+      return (
+        <>
+          <Link to={`/manage/events/${event.id}/registrations`} className="btn btn-ghost btn-small">
+            Registrations ({event.registeredCount})
+          </Link>
+          <button
+            type="button"
+            className="btn btn-danger btn-small"
+            onClick={() =>
+              window.confirm(`Delete "${event.title}" for good? Its registrations will be deleted too.`) &&
+              run(() => api.del(`/events/${event.id}`), "Event deleted.")
+            }
+          >
+            Delete
+          </button>
+        </>
+      );
+    }
     if (oversee) {
       return (
         <>
@@ -160,16 +281,56 @@ export default function ManageEvents({ club, notify, oversee = false }) {
             Close registration
           </button>
         )}
-        {!finished && !event.registrationOpen && (
+        {!finished && !event.registrationOpen && !event.full && (
           <button type="button" className="btn btn-primary btn-small" onClick={() => startExtend(event)}>
             Extend registration
+          </button>
+        )}
+        {!finished && event.full && (
+          <span className="full-note" title="Registration closed by itself when the last place was taken">
+            Full: registration closed. Edit the event to raise the maximum registrations.
+          </span>
+        )}
+        {!finished && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-small"
+            onClick={() => {
+              setCancelling(null);
+              setExtending(null);
+              setPostponing({
+                id: event.id,
+                eventDate: toInputValue(new Date(new Date(event.eventDate).getTime() + 7 * 86400000).toISOString()),
+                registrationDeadline: "",
+                reason: "",
+              });
+            }}
+          >
+            Postpone
+          </button>
+        )}
+        {!finished && (
+          <button
+            type="button"
+            className="btn btn-danger btn-small"
+            onClick={() => {
+              setPostponing(null);
+              setExtending(null);
+              setCancelling({ id: event.id, reason: "" });
+            }}
+          >
+            Cancel event
           </button>
         )}
         <button
           type="button"
           className="btn btn-danger btn-small"
           onClick={() =>
-            window.confirm(`Delete "${event.title}"? Its registrations will be deleted too. This cannot be undone.`) &&
+            window.confirm(
+              finished
+                ? `Delete "${event.title}"? Its registrations will be deleted too. This cannot be undone.`
+                : `Delete "${event.title}" completely? Registered students are told, and its registrations are deleted. To keep it on the site marked "Cancelled", use "Cancel event" instead.`
+            ) &&
             run(() => api.del(`/events/${event.id}`), "Event deleted.")
           }
         >

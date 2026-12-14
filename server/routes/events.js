@@ -6,7 +6,16 @@ import Registration from "../models/Registration.js";
 import User from "../models/User.js";
 import { assertCanManage, assertRunsClub, requireAuth, requireRole } from "../auth.js";
 import { HttpError, asyncHandler } from "../errors.js";
-import { answersSchema, eventSchema, featureSchema, isObjectId, parse, registrationWindowSchema } from "../validate.js";
+import {
+  answersSchema,
+  cancelEventSchema,
+  eventSchema,
+  featureSchema,
+  isObjectId,
+  parse,
+  postponeEventSchema,
+  registrationWindowSchema,
+} from "../validate.js";
 import { eventDto, registrationDeadlineOf } from "../serialize.js";
 import { assertImage, deleteImages } from "../images.js";
 import { findClubOr404 } from "./clubs.js";
@@ -43,6 +52,11 @@ const registeredUsers = async (eventId) =>
 
 const othersThan = (ids, user) => ids.filter((id) => String(id) !== String(user._id));
 
+/** Cancelled events are kept for the record but can no longer be changed. */
+function assertNotCancelled(event) {
+  if (event.cancelled) throw new HttpError(400, "This event was cancelled, so it cannot be changed");
+}
+
 /** Checks a student's answers against the event's questions and returns what to store. */
 function checkAnswers(fields, answers) {
   return fields.map((field) => {
@@ -78,6 +92,7 @@ router.get(
     // The Spotlight on the home page: featured events that have not started yet.
     if (req.query.featured === "1") {
       filter.featured = true;
+      filter.cancelled = { $ne: true };
       filter.eventDate = { $gt: new Date() };
     }
     const q = String(req.query.q ?? "").trim();
@@ -108,6 +123,9 @@ router.post(
     const club = await findClubOr404(clubId);
     assertRunsClub(req.user, club);
     if (data.eventDate.getTime() <= Date.now()) throw new HttpError(400, "The event date must be in the future");
+    if (registrationDeadline && registrationDeadline.getTime() <= Date.now()) {
+      throw new HttpError(400, "The registration closing time has already passed. Choose a later time, or leave it empty");
+    }
     if (!imageId) throw new HttpError(400, "Add an image for the event");
     await assertImage(imageId);
 
@@ -135,6 +153,7 @@ router.put(
   asyncHandler(async (req, res) => {
     const event = await findEventOr404(req.params.id);
     assertRunsClub(req.user, await findClubOr404(String(event.club)));
+    assertNotCancelled(event);
 
     const { clubId, imageId, fields, registrationDeadline, ...data } = parse(eventSchema, req.body);
     const targetClub = await findClubOr404(clubId);
@@ -189,10 +208,14 @@ router.put(
   asyncHandler(async (req, res) => {
     const event = await findEventOr404(req.params.id);
     assertRunsClub(req.user, await findClubOr404(String(event.club)));
+    assertNotCancelled(event);
     const { closeNow, registrationDeadline } = parse(registrationWindowSchema, req.body);
 
     const now = Date.now();
     if (event.eventDate.getTime() <= now) throw new HttpError(400, "This event has already started");
+    if (!closeNow && event.seatsLeft <= 0) {
+      throw new HttpError(400, "This event is full, so registration stays closed. Raise the maximum registrations to open more places");
+    }
     let deadline;
     if (closeNow) {
       deadline = new Date(now);
@@ -232,10 +255,79 @@ router.put(
     assertRunsClub(req.user, await findClubOr404(String(event.club)));
     const { featured } = parse(featureSchema, req.body);
     if (featured) {
+      assertNotCancelled(event);
       if (event.eventDate.getTime() <= Date.now()) throw new HttpError(400, "Only upcoming events can be featured");
       await Event.updateMany({ club: event.club, featured: true, _id: { $ne: event._id } }, { $set: { featured: false } });
     }
     await Event.updateOne({ _id: event._id }, { $set: { featured } });
+    res.json(eventDto(await withClub(event._id)));
+  })
+);
+
+// Call the event off. It stays on the site marked "Cancelled", and everyone registered is told why.
+router.put(
+  "/:id/cancel",
+  requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    const event = await findEventOr404(req.params.id);
+    const club = await findClubOr404(String(event.club));
+    assertRunsClub(req.user, club);
+    const { reason } = parse(cancelEventSchema, req.body);
+    if (event.cancelled) throw new HttpError(400, "This event is already cancelled");
+    if (event.eventDate.getTime() <= Date.now()) throw new HttpError(400, "This event has already started");
+
+    await Event.updateOne({ _id: event._id }, { $set: { cancelled: true, cancelReason: reason, featured: false } });
+    await notifySafely(othersThan(await registeredUsers(event._id), req.user), {
+      type: "event_cancelled",
+      title: `${event.title} was cancelled`,
+      body: `${club.name} cancelled the event planned for ${formatWhen(event.eventDate)}.${reason ? ` Reason: ${reason}` : ""}`,
+      link: `/events/${event._id}`,
+    });
+    res.json(eventDto(await withClub(event._id)));
+  })
+);
+
+// Move the event to a later date. Registrations are kept, and everyone registered is told the new time.
+router.put(
+  "/:id/postpone",
+  requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    const event = await findEventOr404(req.params.id);
+    const club = await findClubOr404(String(event.club));
+    assertRunsClub(req.user, club);
+    assertNotCancelled(event);
+    const { eventDate, registrationDeadline, reason } = parse(postponeEventSchema, req.body);
+    const now = Date.now();
+    if (event.eventDate.getTime() <= now) throw new HttpError(400, "This event has already started");
+    if (eventDate.getTime() <= event.eventDate.getTime()) {
+      throw new HttpError(400, `Choose a date after the current one (${formatWhen(event.eventDate)})`);
+    }
+    if (registrationDeadline && registrationDeadline.getTime() <= now) {
+      throw new HttpError(400, "The registration closing time has already passed. Choose a later time, or leave it empty");
+    }
+
+    // Without a new closing time, keep the old one if it is still ahead; otherwise stay open until the event.
+    const oldDeadline = new Date(registrationDeadlineOf(event));
+    const deadline =
+      registrationDeadline ?? (oldDeadline.getTime() > now && oldDeadline < event.eventDate ? oldDeadline : eventDate);
+
+    await Event.updateOne(
+      { _id: event._id },
+      {
+        $set: {
+          eventDate,
+          registrationDeadline: deadline,
+          postponedFrom: event.postponedFrom ?? event.eventDate,
+          postponeReason: reason,
+        },
+      }
+    );
+    await notifySafely(othersThan(await registeredUsers(event._id), req.user), {
+      type: "event_postponed",
+      title: `${event.title} was postponed`,
+      body: `New date and time: ${formatWhen(eventDate)}. Your registration is kept.${reason ? ` Reason: ${reason}` : ""}`,
+      link: `/events/${event._id}`,
+    });
     res.json(eventDto(await withClub(event._id)));
   })
 );
@@ -247,7 +339,7 @@ router.delete(
     const event = await findEventOr404(req.params.id);
     const club = await findClubOr404(String(event.club));
     assertCanManage(req.user, club);
-    if (event.eventDate.getTime() > Date.now()) {
+    if (event.eventDate.getTime() > Date.now() && !event.cancelled) {
       await notifySafely(othersThan(await registeredUsers(event._id), req.user), {
         type: "event_cancelled",
         title: `${event.title} was cancelled`,
@@ -277,6 +369,7 @@ router.post(
   asyncHandler(async (req, res) => {
     if (req.user.role === "SUPER_ADMIN") throw new HttpError(403, "Super admin accounts do not register for events");
     const event = await findEventOr404(req.params.id);
+    if (event.cancelled) throw new HttpError(400, "This event was cancelled");
     const now = Date.now();
     if (event.eventDate.getTime() < now) {
       throw new HttpError(400, "This event has already started");
@@ -323,7 +416,7 @@ router.post(
       await notifySafely(club?.admins ?? [], {
         type: "event_full",
         title: `${event.title} is full`,
-        body: `All ${event.capacity} places are taken. You can raise the maximum registrations if you have room.`,
+        body: `All ${event.capacity} places are taken, so registration closed by itself. Raise the maximum registrations if you have room.`,
         link: `/manage/events/${event._id}/registrations`,
       });
     }

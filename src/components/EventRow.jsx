@@ -7,19 +7,21 @@ export default function EventRow({ event, children }) {
   const past = isPast(event.eventDate);
   const left = Math.max(event.capacity - event.registeredCount, 0);
   const percent = Math.min(100, Math.round((event.registeredCount / event.capacity) * 100));
-  const status = past
-    ? { label: "Finished", tone: "muted" }
-    : left === 0
-      ? { label: "Full", tone: "full" }
-      : !event.registrationOpen
-        ? { label: "Registration closed", tone: "closed" }
-        : percent >= 85
-          ? { label: "Few seats left", tone: "hot" }
-          : null;
+  const status = event.cancelled
+    ? { label: "Cancelled", tone: "cancelled" }
+    : past
+      ? { label: "Finished", tone: "muted" }
+      : left === 0
+        ? { label: "Full", tone: "full" }
+        : !event.registrationOpen
+          ? { label: "Registration closed", tone: "closed" }
+          : percent >= 85
+            ? { label: "Few seats left", tone: "hot" }
+            : null;
   const link = `/events/${event.id}`;
 
   return (
-    <article className={`event-row${past ? " past" : ""}${event.imageId ? " with-image" : ""}`}>
+    <article className={`event-row${past || event.cancelled ? " past" : ""}${event.imageId ? " with-image" : ""}`}>
       <Link to={link} className={event.imageId ? "event-media has-image" : "event-media"} tabIndex={-1} aria-hidden="true">
         {event.imageId && <img src={imageUrl(event.imageId)} alt="" loading="lazy" />}
         <span className="date-block">
@@ -36,6 +38,11 @@ export default function EventRow({ event, children }) {
           </h3>
           {event.featured && !past && <span className="badge badge-featured">★ Featured</span>}
           {status && <span className={`badge badge-${status.tone}`}>{status.label}</span>}
+          {event.postponedFrom && !event.cancelled && !past && (
+            <span className="badge badge-postponed" title={`First planned for ${formatShort(event.postponedFrom)}`}>
+              Postponed
+            </span>
+          )}
         </div>
         <p className="event-meta">
           <span>{event.clubName}</span>
@@ -51,7 +58,7 @@ export default function EventRow({ event, children }) {
             <span className={percent >= 85 ? "hot" : ""} style={{ width: `${percent}%` }} />
           </div>
           <small>
-            {past ? "Finished" : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
+            {event.cancelled ? "Cancelled" : past ? "Finished" : left === 0 ? "Full" : `${left} of ${event.capacity} seats left`}
           </small>
           {!past && event.registrationOpen && (
             <small className="seats-deadline">Registration closes {formatShort(event.registrationDeadline)}</small>

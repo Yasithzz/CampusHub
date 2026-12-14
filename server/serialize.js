@@ -46,13 +46,26 @@ export const clubDto = (club, currentUser) => ({
     .map((a) => ({ id: idOf(a), name: a.name, avatarId: idOrNull(a.avatar) })),
   memberCount: club.members.length,
   member: Boolean(currentUser) && club.members.some((m) => String(m) === String(currentUser._id)),
+  // Waiting for a club admin to approve the current user.
+  requested: Boolean(currentUser) && (club.joinRequests ?? []).some((r) => String(r.user) === String(currentUser._id)),
+  // How many students are waiting; only for the people who look after the club.
+  requestCount:
+    currentUser && (currentUser.role === "SUPER_ADMIN" || (club.admins ?? []).some((a) => idOf(a) === String(currentUser._id)))
+      ? (club.joinRequests ?? []).length
+      : 0,
 });
 
 /** Registration is open until the deadline (or, for older events without one, until the event starts). */
 export const registrationDeadlineOf = (event) => event.registrationDeadline ?? event.eventDate;
 
+/** No seats left. Registration closes by itself, and opens again if someone cancels before the deadline. */
+export const isFull = (event) => event.seatsLeft <= 0;
+
 export const isRegistrationOpen = (event, now = Date.now()) =>
-  now < new Date(registrationDeadlineOf(event)).getTime() && now < new Date(event.eventDate).getTime();
+  !event.cancelled &&
+  !isFull(event) &&
+  now < new Date(registrationDeadlineOf(event)).getTime() &&
+  now < new Date(event.eventDate).getTime();
 
 export const fieldDto = (f) => ({
   id: String(f._id),
@@ -72,6 +85,11 @@ export const eventDto = (event) => ({
   registeredCount: event.capacity - event.seatsLeft,
   registrationDeadline: iso(registrationDeadlineOf(event)),
   registrationOpen: isRegistrationOpen(event),
+  full: isFull(event),
+  cancelled: Boolean(event.cancelled),
+  cancelReason: event.cancelReason || "",
+  postponedFrom: event.postponedFrom ? iso(event.postponedFrom) : null,
+  postponeReason: event.postponeReason || "",
   imageId: idOrNull(event.image),
   featured: Boolean(event.featured),
   fields: (event.fields ?? []).map(fieldDto),

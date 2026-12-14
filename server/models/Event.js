@@ -24,6 +24,12 @@ const eventSchema = new mongoose.Schema(
     registrationDeadline: { type: Date },
     // Shown in the Spotlight on the home page. A club can feature one event at a time.
     featured: { type: Boolean, default: false },
+    // Called off by the club. The event stays visible, marked cancelled, with the reason.
+    cancelled: { type: Boolean, default: false },
+    cancelReason: { type: String, default: "", maxlength: 300 },
+    // Postponed: the date it was first planned for, and why it moved.
+    postponedFrom: { type: Date },
+    postponeReason: { type: String, default: "", maxlength: 300 },
     image: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
     fields: [fieldSchema],
     club: { type: mongoose.Schema.Types.ObjectId, ref: "Club", required: true },

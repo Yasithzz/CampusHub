@@ -25,11 +25,20 @@ const clubSchema = new mongoose.Schema(
     admins: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
     // Students who joined. Super admins are never members.
     members: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    // Students who asked to join and are waiting for a club admin to approve them.
+    joinRequests: [
+      {
+        _id: false,
+        user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true }
 );
 
 clubSchema.index({ admins: 1 });
 clubSchema.index({ members: 1 });
+clubSchema.index({ "joinRequests.user": 1 });
 
 export default mongoose.models.Club || mongoose.model("Club", clubSchema);

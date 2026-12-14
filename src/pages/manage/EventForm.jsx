@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { toInputValue } from "../../utils";
+import { formatShort, toInputValue } from "../../utils";
 import ImageInput from "../../components/ImageInput";
 import Notice from "../../components/Notice";
 import FieldBuilder from "./FieldBuilder";
@@ -37,8 +37,20 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
       setError("Add an image for the event.");
       return;
     }
+    // Checked here, with plain words, instead of the browser's own "Value must be … or later".
+    const now = Date.now();
+    const isNew = !event?.id;
+    const startsChanged = isNew || values.eventDate !== fromEvent(event).eventDate;
+    if (startsChanged && new Date(values.eventDate).getTime() <= now) {
+      setError(`The event date and time has already passed. Choose a time after now (${formatShort(new Date().toISOString())}).`);
+      return;
+    }
     if (values.registrationDeadline && values.registrationDeadline > values.eventDate) {
       setError("Registration must close before the event starts.");
+      return;
+    }
+    if (isNew && values.registrationDeadline && new Date(values.registrationDeadline).getTime() <= now) {
+      setError("The registration closing time has already passed. Choose a later time, or leave it empty.");
       return;
     }
     setBusy(true);
@@ -102,10 +114,10 @@ export default function EventForm({ event, clubId, onSubmit, onCancel, pastQuest
           <input
             type="datetime-local"
             required
-            min={event?.id ? undefined : toInputValue(new Date().toISOString())}
             value={values.eventDate}
             onChange={set("eventDate")}
           />
+          <small className="hint">Must be later than now.</small>
         </label>
         <label className="field">
           <span>Venue</span>

@@ -1000,3 +1000,34 @@ table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .avatar-xl { width: 88px; height: 88px; font-size: 1.6rem; }
 .picture-actions { display: grid; gap: 0.5rem; flex: 1; min-width: 200px; }
 .picture-actions .form-actions { margin: 0; }
+
+/* ---------- joining: requests waiting for a club admin ---------- */
+.join-pending { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.badge-pending { background: #fff4e5; color: #8a4b00; border: 1px solid #f5d0a0; }
+.tab-count {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 0.4rem;
+  border-radius: 999px; background: var(--danger); color: #fff; font-size: 0.72rem; font-weight: 700;
+}
+.requests-panel { border-color: #f5d0a0; }
+.request-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
+.full-note { font-size: 0.85rem; color: var(--muted); align-self: center; }
+
+/* ---------- events: cancelled and postponed ---------- */
+.badge-cancelled { background: var(--danger-tint); color: var(--danger); border: 1px solid #e5b9b4; }
+.badge-postponed { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; }
+.inline-form.wide { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; }
+.inline-form.wide .inline-form-title, .inline-form.wide .form-actions { grid-column: 1 / -1; }
+.inline-form-title { margin: 0; font-size: 0.92rem; font-weight: 600; }
+.event-alert {
+  border-radius: var(--radius); padding: 0.85rem 1rem; margin: 0 0 1rem; font-size: 0.95rem;
+  border: 1px solid; display: grid; gap: 0.2rem;
+}
+.event-alert strong { font-size: 1rem; }
+.event-alert.cancelled { background: var(--danger-tint); border-color: #e5b9b4; color: #7a1a12; }
+.event-alert.postponed { background: #eef2ff; border-color: #c7d2fe; color: #312e81; }
+/* A postpone or cancel form gets the whole width of the event row. */
+.event-row:has(.inline-form.wide) .event-side { grid-column: 1 / -1; }
+.event-row:has(.inline-form.wide) .seats { display: none; }
+.inline-form.wide {
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.9rem 1rem;
+}

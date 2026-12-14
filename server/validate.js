@@ -19,6 +19,7 @@ const LABELS = {
   logoImageId: "Club logo",
   title: "Event title",
   eventDate: "Date and time",
+  reason: "Reason",
   venue: "Venue",
   capacity: "Maximum registrations",
   registrationDeadline: "Registration closing time",
@@ -178,6 +179,21 @@ export const registrationWindowSchema = z
     registrationDeadline: optionalDate,
   })
   .refine((d) => d.closeNow || d.registrationDeadline, { message: "Choose when registration should close" });
+
+const reasonSchema = z.string().trim().max(300, "Keep the reason under 300 characters").optional().default("");
+
+export const cancelEventSchema = z.object({ reason: reasonSchema });
+
+export const postponeEventSchema = z
+  .object({
+    eventDate: z.coerce.date({ required_error: "Choose the new date and time", invalid_type_error: "Enter a valid date and time" }),
+    registrationDeadline: optionalDate,
+    reason: reasonSchema,
+  })
+  .refine((d) => !d.registrationDeadline || d.registrationDeadline <= d.eventDate, {
+    message: "Registration must close before the event starts",
+    path: ["registrationDeadline"],
+  });
 
 // Student IDs: letters, numbers and forward slashes only (e.g. IT21004567 or 2021/CS/045).
 export const answersSchema = z.object({

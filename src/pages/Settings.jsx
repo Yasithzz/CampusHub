@@ -207,13 +207,13 @@ function PasswordForm({ onSaved }) {
 
 const CHOICES = [
   { key: "newEvents", label: "New events", hint: "When a club you joined adds an event or gives more time to register." },
-  { key: "eventUpdates", label: "Event changes", hint: "When an event you registered for moves to a new time or venue, or is cancelled." },
+  { key: "eventUpdates", label: "Event changes", hint: "When an event you registered for moves to a new time or venue, is postponed, or is cancelled." },
   { key: "registrations", label: "Registration confirmations", hint: "When you register for an event." },
   { key: "reminders", label: "Reminders", hint: "A day before an event you registered for." },
   {
     key: "clubActivity",
     label: "Club activity",
-    hint: "When an event you run is full.",
+    hint: "When a student asks to join a club you run, or an event you run is full.",
     admins: true,
   },
 ];

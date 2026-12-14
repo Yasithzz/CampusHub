@@ -77,7 +77,7 @@ router.get(
     const [clubs, eventCounts, registrationCounts] = await Promise.all([
       Club.find({}, { name: 1, coverImage: 1, logo: 1, members: 1, "gallery.createdAt": 1 }).lean(),
       Event.aggregate([
-        ...(since ? [{ $match: { eventDate: { $gte: since, $lt: until } } }] : []),
+        { $match: { cancelled: { $ne: true }, ...(since ? { eventDate: { $gte: since, $lt: until } } : {}) } },
         { $group: { _id: "$club", n: { $sum: 1 } } },
       ]),
       Registration.aggregate([
@@ -239,7 +239,10 @@ router.post(
 
     if (!isClubAdmin(user, club)) {
       // Admins are members too, so the club shows up in their My space.
-      await Club.updateOne({ _id: club._id }, { $addToSet: { admins: user._id, members: user._id } });
+      await Club.updateOne(
+        { _id: club._id },
+        { $addToSet: { admins: user._id, members: user._id }, $pull: { joinRequests: { user: user._id } } }
+      );
       if (user.role === "STUDENT") await User.updateOne({ _id: user._id }, { $set: { role: "CLUB_ADMIN" } });
       await notifySafely([user._id], {
         type: "club_admin",
@@ -362,17 +365,33 @@ router.delete(
   })
 );
 
+// Students ask to join; one of the club's admins approves them.
 router.post(
   "/:id/join",
   requireAuth,
   asyncHandler(async (req, res) => {
     const club = await findClubOr404(req.params.id);
     if (req.user.role === "SUPER_ADMIN") throw new HttpError(400, "Super admins look after every club and do not join them");
-    await Club.updateOne({ _id: club._id }, { $addToSet: { members: req.user._id } });
-    res.status(204).end();
+    const me = req.user._id;
+    if (club.members.some((m) => String(m) === String(me))) return res.json({ status: "member" });
+
+    const asked = await Club.updateOne(
+      { _id: club._id, members: { $ne: me }, "joinRequests.user": { $ne: me } },
+      { $push: { joinRequests: { user: me, createdAt: new Date() } } }
+    );
+    if (asked.modifiedCount > 0) {
+      await notifySafely(club.admins, {
+        type: "join_request",
+        title: `${req.user.name} wants to join ${club.name}`,
+        body: "Approve or decline the request on the Members tab.",
+        link: `/manage?club=${club._id}&tab=members`,
+      });
+    }
+    res.status(202).json({ status: "requested" });
   })
 );
 
+// Leave the club, or take back a request that is still waiting.
 router.delete(
   "/:id/join",
   requireAuth,
@@ -381,7 +400,70 @@ router.delete(
     if (isClubAdmin(req.user, club)) {
       throw new HttpError(400, "You run this club. Ask a super admin to remove you as an admin first");
     }
-    await Club.updateOne({ _id: club._id }, { $pull: { members: req.user._id } });
+    await Club.updateOne({ _id: club._id }, { $pull: { members: req.user._id, joinRequests: { user: req.user._id } } });
+    res.status(204).end();
+  })
+);
+
+// Students waiting to join. Super admins can look; the club's admins decide.
+router.get(
+  "/:id/requests",
+  requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    const club = await findClubOr404(req.params.id);
+    assertCanManage(req.user, club);
+    const ids = club.joinRequests.map((r) => r.user);
+    const users = new Map(
+      (await User.find({ _id: { $in: ids } }, { name: 1, email: 1, studentId: 1, avatar: 1 }).lean()).map((u) => [String(u._id), u])
+    );
+    res.json(
+      club.joinRequests
+        .filter((r) => users.has(String(r.user)))
+        .map((r) => {
+          const u = users.get(String(r.user));
+          return {
+            id: String(u._id),
+            name: u.name,
+            email: u.email,
+            studentId: u.studentId || "",
+            avatarId: u.avatar ? String(u.avatar) : null,
+            requestedAt: new Date(r.createdAt).toISOString(),
+          };
+        })
+    );
+  })
+);
+
+router.post(
+  "/:id/requests/:userId/:decision",
+  requireRole("CLUB_ADMIN", "SUPER_ADMIN"),
+  asyncHandler(async (req, res) => {
+    const { userId, decision } = req.params;
+    if (decision !== "approve" && decision !== "decline") throw new HttpError(404, "Not found");
+    const club = await findClubOr404(req.params.id);
+    assertRunsClub(req.user, club);
+    if (!isObjectId(userId)) throw new HttpError(404, "That request was already handled");
+
+    const approve = decision === "approve";
+    const done = await Club.updateOne(
+      { _id: club._id, "joinRequests.user": userId },
+      { $pull: { joinRequests: { user: userId } }, ...(approve ? { $addToSet: { members: userId } } : {}) }
+    );
+    if (done.modifiedCount === 0) throw new HttpError(404, "That request was already handled");
+
+    await notifySafely([userId], approve
+      ? {
+          type: "join_approved",
+          title: `Welcome to ${club.name}!`,
+          body: "Your request to join was approved. You will hear about the club's new events.",
+          link: `/clubs/${club._id}`,
+        }
+      : {
+          type: "join_declined",
+          title: `Your request to join ${club.name} was declined`,
+          body: "You can contact the club if you think this was a mistake.",
+          link: `/clubs/${club._id}`,
+        });
     res.status(204).end();
   })
 );

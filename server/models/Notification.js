@@ -4,6 +4,7 @@ export const NOTIFICATION_TYPES = [
   "new_event",
   "event_changed",
   "event_cancelled",
+  "event_postponed",
   "registration_extended",
   "registered",
   "reminder",
@@ -12,6 +13,9 @@ export const NOTIFICATION_TYPES = [
   "club_admin",
   "club_closed",
   "member_removed",
+  "join_request",
+  "join_approved",
+  "join_declined",
   "role_changed",
   "security",
 ];
