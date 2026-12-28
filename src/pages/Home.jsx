@@ -453,8 +453,8 @@ export default function Home() {
         </section>
       )}
 
-      <section className="band band-tint band-nature" aria-labelledby="coming-up">
-        <img className="band-wash" src="/images/nature-valley.webp" alt="" loading="lazy" />
+      <section className="band band-photo has-photo band-tall" aria-labelledby="coming-up">
+        <img className="bg-photo" src="/images/nature-sunrise.webp" alt="" loading="lazy" />
         <div className="band-inner">
         <Reveal className="section-head">
           <div>
@@ -555,7 +555,8 @@ export default function Home() {
       )}
 
       {data?.topClubs.length > 0 && (
-        <section className="band band-light band-meadow" aria-labelledby="clubs-preview">
+        <section className="band band-photo has-photo" aria-labelledby="clubs-preview">
+          <img className="bg-photo" src="/images/nature-sunset.webp" alt="" loading="lazy" />
           <div className="band-inner">
           <Reveal className="section-head">
             <div>
