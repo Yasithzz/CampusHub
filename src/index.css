@@ -2321,9 +2321,9 @@ input, select, textarea { font-size: 0.95rem; padding: 0.58rem 0.75rem; }
 }
 .has-photo::before {
   background:
-    radial-gradient(ellipse 120% 95% at 65% 40%, transparent 35%, rgb(0 0 0 / 0.6) 100%),
-    linear-gradient(90deg, rgb(0 0 0 / 0.8) 0%, rgb(0 0 0 / 0.5) 48%, rgb(0 0 0 / 0.1) 100%),
-    linear-gradient(0deg, rgb(0 0 0 / 0.72) 0%, transparent 48%);
+    radial-gradient(ellipse 120% 95% at 65% 40%, transparent 45%, rgb(0 0 0 / 0.4) 100%),
+    linear-gradient(90deg, rgb(0 0 0 / 0.62) 0%, rgb(0 0 0 / 0.28) 48%, transparent 100%),
+    linear-gradient(0deg, rgb(0 0 0 / 0.5) 0%, transparent 42%);
 }
 .has-photo::after, .home-hero.has-photo::after {
   content: ""; position: absolute; inset: 0; height: auto; z-index: -2; pointer-events: none;
@@ -2332,7 +2332,7 @@ input, select, textarea { font-size: 0.95rem; padding: 0.58rem 0.75rem; }
 }
 .cta-glow.has-photo .bg-photo { object-position: center 62%; }
 .cta-glow.has-photo::before {
-  background: radial-gradient(ellipse 90% 90% at 50% 50%, rgb(0 0 0 / 0.66) 0%, rgb(0 0 0 / 0.88) 100%);
+  background: radial-gradient(ellipse 90% 90% at 50% 50%, rgb(0 0 0 / 0.48) 0%, rgb(0 0 0 / 0.7) 100%);
 }
 .has-photo h1, .has-photo h2 { color: #fff; text-shadow: 0 2px 28px rgb(0 0 0 / 0.5); }
 .has-photo .lead, .has-photo .hero-lead, .has-photo .me-sub, .cta-glow.has-photo p { color: rgb(255 255 255 / 0.82); }
@@ -2350,8 +2350,8 @@ input, select, textarea { font-size: 0.95rem; padding: 0.58rem 0.75rem; }
 @media (max-width: 760px) {
   .has-photo::before {
     background:
-      radial-gradient(ellipse 130% 100% at 50% 30%, transparent 30%, rgb(0 0 0 / 0.55) 100%),
-      linear-gradient(0deg, rgb(0 0 0 / 0.9) 8%, rgb(0 0 0 / 0.55) 100%);
+      radial-gradient(ellipse 130% 100% at 50% 30%, transparent 40%, rgb(0 0 0 / 0.4) 100%),
+      linear-gradient(0deg, rgb(0 0 0 / 0.75) 8%, rgb(0 0 0 / 0.3) 100%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2368,12 +2368,13 @@ input, select, textarea { font-size: 0.95rem; padding: 0.58rem 0.75rem; }
 .band-photo { background: #050506; color: #fff; }
 .band-photo::before {
   background:
-    linear-gradient(180deg, rgb(0 0 0 / 0.78) 0%, rgb(0 0 0 / 0.35) 30%, rgb(0 0 0 / 0.4) 65%, rgb(0 0 0 / 0.85) 100%),
-    radial-gradient(ellipse 110% 90% at 50% 50%, transparent 40%, rgb(0 0 0 / 0.55) 100%);
+    linear-gradient(180deg, rgb(0 0 0 / 0.55) 0%, rgb(0 0 0 / 0.1) 30%, rgb(0 0 0 / 0.12) 65%, rgb(0 0 0 / 0.6) 100%),
+    radial-gradient(ellipse 110% 90% at 50% 50%, transparent 50%, rgb(0 0 0 / 0.35) 100%);
   mask-image: none;
 }
 .band-photo .bg-photo { animation-duration: 40s; }
-.band-photo .display-title { color: #fff; text-shadow: 0 2px 28px rgb(0 0 0 / 0.5); }
+.band-photo .display-title { color: #fff; text-shadow: 0 2px 24px rgb(0 0 0 / 0.65); }
+.has-photo .lead, .has-photo .hero-lead, .band-photo .section-note { text-shadow: 0 1px 14px rgb(0 0 0 / 0.55); }
 .band-photo .kicker { color: var(--accent); }
 .band-photo .section-note { color: rgb(255 255 255 / 0.72); }
 .band-photo .pill-link { background: rgb(255 255 255 / 0.1); color: #fff; border-color: rgb(255 255 255 / 0.28); backdrop-filter: blur(8px); }
@@ -2397,14 +2398,14 @@ input, select, textarea { font-size: 0.95rem; padding: 0.58rem 0.75rem; }
 }
 .band-wash {
   position: absolute; inset: 0 0 auto; width: 100%; height: 75%; object-fit: cover; z-index: -2; pointer-events: none;
-  opacity: 0.38; filter: saturate(0.85);
-  mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.5) 45%, transparent 100%);
+  opacity: 0.7;
+  mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.7) 50%, transparent 100%);
 }
 .band-nature::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(700px 360px at 85% 0%, rgb(255 236 179 / 0.55), transparent 70%),
-    linear-gradient(180deg, rgb(246 245 238 / 0.15), rgb(250 248 243 / 0.85) 60%);
+    linear-gradient(180deg, transparent 0%, rgb(250 248 243 / 0.15) 35%, rgb(250 248 243 / 0.8) 75%);
 }
 .band-nature .kicker { color: #3f7d4e; }
 .band-nature .segmented { background: rgb(255 255 255 / 0.75); backdrop-filter: blur(8px); }
@@ -2425,20 +2426,20 @@ input, select, textarea { font-size: 0.95rem; padding: 0.58rem 0.75rem; }
 .footer { background: #030605; }
 .footer-photo {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 70%;
-  opacity: 0.55; pointer-events: none;
-  mask-image: linear-gradient(180deg, transparent 0%, #000 45%);
+  opacity: 0.9; pointer-events: none;
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.35) 0%, #000 40%);
 }
 .footer::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, rgb(3 6 5 / 0.9) 0%, rgb(3 6 5 / 0.45) 60%, rgb(3 6 5 / 0.7) 100%);
+  background: linear-gradient(180deg, rgb(3 6 5 / 0.65) 0%, rgb(3 6 5 / 0.15) 60%, rgb(3 6 5 / 0.45) 100%);
 }
 .footer-inner, .footer-copy { z-index: 1; }
 
 @media (max-width: 760px) {
   .band-photo::before {
-    background: linear-gradient(180deg, rgb(0 0 0 / 0.82) 0%, rgb(0 0 0 / 0.5) 35%, rgb(0 0 0 / 0.55) 70%, rgb(0 0 0 / 0.88) 100%);
+    background: linear-gradient(180deg, rgb(0 0 0 / 0.6) 0%, rgb(0 0 0 / 0.2) 35%, rgb(0 0 0 / 0.25) 70%, rgb(0 0 0 / 0.65) 100%);
   }
-  .band-wash { height: 55%; }
+  .band-wash { height: 45%; }
 }
 @media print {
   .footer-photo, .band-wash { display: none; }
