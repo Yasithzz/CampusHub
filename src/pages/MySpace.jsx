@@ -51,10 +51,6 @@ export default function MySpace() {
     <>
       <section className="me-hero has-photo photo-me">
         <img className="bg-photo" src="/images/banner-me.webp" alt="" />
-        <div className="aurora aurora-soft" aria-hidden="true">
-          <span />
-          <span />
-        </div>
         <div className="me-hero-inner">
           <Avatar name={user.name} imageId={user.avatarId} className="user-avatar me-avatar" />
           <div className="me-hello">

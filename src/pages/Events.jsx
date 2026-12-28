@@ -121,10 +121,6 @@ export default function Events() {
     <>
       <header className="page-banner has-photo">
         <img className="bg-photo" src="/images/banner-events.webp" alt="" />
-        <div className="aurora aurora-soft" aria-hidden="true">
-          <span />
-          <span />
-        </div>
         <div className="page-banner-inner">
           <span className="kicker kicker-light">
             <Icon name="calendar" size={14} /> Workshops &amp; Events

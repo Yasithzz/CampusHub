@@ -28,10 +28,6 @@ export default function Clubs() {
     <>
       <header className="page-banner has-photo photo-low">
         <img className="bg-photo" src="/images/banner-clubs.webp" alt="" />
-        <div className="aurora aurora-soft" aria-hidden="true">
-          <span />
-          <span />
-        </div>
         <div className="page-banner-inner">
           <span className="kicker kicker-light">
             <Icon name="users" size={14} /> Clubs

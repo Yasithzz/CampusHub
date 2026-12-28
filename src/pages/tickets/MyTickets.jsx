@@ -4,6 +4,7 @@ import { useLoad } from "../../useLoad";
 import { isPast } from "../../utils";
 import Icon from "../../components/Icon";
 import Notice from "../../components/Notice";
+import PhotoBanner from "../../components/PhotoBanner";
 import TicketCard from "../../components/TicketCard";
 
 const loadTickets = () => api.get("/tickets/mine");
@@ -29,13 +30,13 @@ export default function MyTickets() {
 
   return (
     <>
-      <header className="page-head">
-        <span className="kicker">
+      <PhotoBanner image="/images/banner-events.webp">
+        <span className="kicker kicker-light">
           <Icon name="ticket" size={14} /> Tickets
         </span>
         <h1>My tickets</h1>
         <p className="lead">Show the QR code at the door. Each ticket can be scanned once.</p>
-      </header>
+      </PhotoBanner>
       <Notice>{error}</Notice>
       {tickets === null && !error && <p className="empty">Loading your tickets…</p>}
       {tickets?.length === 0 && (

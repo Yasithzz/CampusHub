@@ -6,6 +6,7 @@ import { useLoad } from "../useLoad";
 import { initials } from "../utils";
 import Avatar from "../components/Avatar";
 import Notice from "../components/Notice";
+import PhotoBanner from "../components/PhotoBanner";
 
 const PERIODS = [
   ["month", "This month"],
@@ -46,8 +47,8 @@ export default function Rankings() {
       <Link to="/clubs" className="back-link">
         ← All clubs
       </Link>
-      <header className="page-head page-head-row">
-        <div>
+      <PhotoBanner image="/images/banner-clubs.webp" focus="center 62%" row>
+        <div className="page-banner-inner">
           <h1>Club rankings</h1>
           <p className="lead">
             Clubs earn points for what they do. The more a club runs and the more students take part, the higher it
@@ -67,7 +68,7 @@ export default function Rankings() {
             </button>
           ))}
         </div>
-      </header>
+      </PhotoBanner>
 
       <Notice>{error}</Notice>
       {!list && !error && <p className="empty">Loading rankings…</p>}

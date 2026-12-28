@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth-context";
 import Notice from "../components/Notice";
+import PhotoBanner from "../components/PhotoBanner";
 import StudentIdInput from "../components/StudentIdInput";
 import { roleLabel } from "../utils";
 import { AVATAR_SIDE, MAX_FILE_MB, uploadAvatar } from "../images";
@@ -260,12 +261,12 @@ export default function Settings() {
   const { user, updateAccount } = useAuth();
   return (
     <>
-      <header className="page-head">
+      <PhotoBanner image="/images/banner-me.webp" focus="center 22%">
         <h1>Settings</h1>
         <p className="lead">
           Signed in as {user.email} · {roleLabel(user.role)}
         </p>
-      </header>
+      </PhotoBanner>
       <div className="settings-grid">
         <div>
           <PictureForm user={user} onSaved={updateAccount} />

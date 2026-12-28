@@ -1,10 +1,11 @@
 import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "../../api";
+import { api, imageUrl } from "../../api";
 import { useAuth } from "../../auth-context";
 import { useLoad } from "../../useLoad";
 import { formatShort, isPast, lkr, spaced } from "../../utils";
 import Notice from "../../components/Notice";
+import PhotoBanner from "../../components/PhotoBanner";
 
 /** For club admins: how a ticketed event is selling, who has come in, and who may scan. */
 export default function TicketSales() {
@@ -40,8 +41,8 @@ export default function TicketSales() {
       <Link to={`/manage?club=${event.clubId}`} className="back-link">
         ← Manage {event.clubName}
       </Link>
-      <header className="page-head page-head-row">
-        <div>
+      <PhotoBanner image={imageUrl(event.imageId) ?? "/images/banner-events.webp"} row>
+        <div className="page-banner-inner">
           <h1>Ticket sales</h1>
           <p className="lead">
             <Link to={`/events/${event.id}`}>{event.title}</Link> · {formatShort(event.eventDate)} · {event.venue}
@@ -52,7 +53,7 @@ export default function TicketSales() {
             Open scanner
           </Link>
         )}
-      </header>
+      </PhotoBanner>
       <Notice type="success">{notice}</Notice>
       <Notice>{error}</Notice>
 

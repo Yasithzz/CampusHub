@@ -363,12 +363,6 @@ export default function Home() {
     <>
       <section className="home-hero has-photo">
         <img className="bg-photo" src="/images/hero-campus.webp" alt="" fetchPriority="high" />
-        <div className="aurora" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="hero-grid" aria-hidden="true" />
         <div className="home-hero-inner">
           <div className="hero-copy">
             <span className="live-pill">
@@ -593,11 +587,8 @@ export default function Home() {
       )}
 
       {!user && (
-        <Reveal as="section" className="cta-glow">
-          <div className="aurora aurora-soft" aria-hidden="true">
-            <span />
-            <span />
-          </div>
+        <Reveal as="section" className="cta-glow has-photo">
+          <img className="bg-photo" src="/images/banner-clubs.webp" alt="" loading="lazy" />
           <div className="cta-glow-inner">
             <h2>Ready to make the most of campus?</h2>
             <p>

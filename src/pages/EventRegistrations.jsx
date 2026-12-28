@@ -1,9 +1,10 @@
 import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "../api";
+import { api, imageUrl } from "../api";
 import { useLoad } from "../useLoad";
 import { formatDate, formatDateTime, formatShort, formatTime, isPast } from "../utils";
 import Notice from "../components/Notice";
+import PhotoBanner from "../components/PhotoBanner";
 
 // Stops spreadsheet apps from running cell text as a formula (phone numbers like +94 77… are left alone).
 const csvCell = (value) => {
@@ -79,13 +80,13 @@ export default function EventRegistrations() {
         ← Manage {event.clubName}
       </Link>
 
-      <header className="page-head report-head">
-        <p className="detail-kicker">{event.clubName}</p>
+      <PhotoBanner image={imageUrl(event.imageId) ?? "/images/banner-events.webp"} className="report-head">
+        <p className="kicker kicker-light">{event.clubName}</p>
         <h1>{event.title}</h1>
         <p className="lead">
           Registrations · {formatDate(event.eventDate)}, {formatTime(event.eventDate)} · {event.venue}
         </p>
-      </header>
+      </PhotoBanner>
 
       <dl className="stat-row">
         <div>

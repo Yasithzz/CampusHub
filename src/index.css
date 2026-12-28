@@ -2307,3 +2307,59 @@ input, select, textarea { font-size: 0.95rem; padding: 0.58rem 0.75rem; }
 .reset-again { margin: 1rem 0 0; text-align: center; color: var(--muted); font-size: 0.85rem; }
 .reset-again .link-button:disabled { color: var(--muted); cursor: default; text-decoration: none; }
 .reset-again .link-button { margin-left: 0; font-size: inherit; }
+
+/* ---------- cinematic photo heroes and banners ---------- */
+/* No brand colour behind the photos: a neutral black grade, a vignette, light film grain and a slow drift. */
+.has-photo { background: #050506; color: #fff; }
+.has-photo .aurora, .has-photo .hero-grid { display: none; }
+.has-photo .bg-photo {
+  z-index: -4; filter: saturate(1.1) contrast(1.06);
+  animation: ken-burns 34s ease-in-out infinite alternate;
+}
+@keyframes ken-burns {
+  from { transform: scale(1.04) translate(0, 0); }
+  to { transform: scale(1.16) translate(-2%, -1.5%); }
+}
+.has-photo::before {
+  background:
+    radial-gradient(ellipse 120% 95% at 65% 40%, transparent 35%, rgb(0 0 0 / 0.6) 100%),
+    linear-gradient(90deg, rgb(0 0 0 / 0.8) 0%, rgb(0 0 0 / 0.5) 48%, rgb(0 0 0 / 0.1) 100%),
+    linear-gradient(0deg, rgb(0 0 0 / 0.72) 0%, transparent 48%);
+}
+.has-photo::after, .home-hero.has-photo::after {
+  content: ""; position: absolute; inset: 0; height: auto; z-index: -2; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.12; mix-blend-mode: overlay;
+}
+.cta-glow.has-photo .bg-photo { object-position: center 62%; }
+.cta-glow.has-photo::before {
+  background: radial-gradient(ellipse 90% 90% at 50% 50%, rgb(0 0 0 / 0.66) 0%, rgb(0 0 0 / 0.88) 100%);
+}
+.has-photo h1, .has-photo h2 { color: #fff; text-shadow: 0 2px 28px rgb(0 0 0 / 0.5); }
+.has-photo .lead, .has-photo .hero-lead, .has-photo .me-sub, .cta-glow.has-photo p { color: rgb(255 255 255 / 0.82); }
+.has-photo .lead a { color: #fff; text-decoration-color: rgb(255 255 255 / 0.5); }
+.has-photo .chip { background: rgb(255 255 255 / 0.1); color: #fff; border-color: rgb(255 255 255 / 0.28); backdrop-filter: blur(8px); }
+.has-photo .chip:hover { border-color: #fff; }
+.has-photo .chip.active, .has-photo .chip[aria-pressed="true"] { background: #fff; border-color: #fff; color: #111; }
+
+/* The same banner on the dashboards (PhotoBanner) */
+.page-banner-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem 1.5rem; flex-wrap: wrap; }
+.page-banner-row .page-banner-inner { flex: 1 1 420px; }
+.page-banner .page-banner-inner > :last-child { margin-bottom: 0; }
+.page-banner-row > .btn, .page-banner-row > .chips { animation: rise 0.8s var(--ease) both; }
+
+@media (max-width: 760px) {
+  .has-photo::before {
+    background:
+      radial-gradient(ellipse 130% 100% at 50% 30%, transparent 30%, rgb(0 0 0 / 0.55) 100%),
+      linear-gradient(0deg, rgb(0 0 0 / 0.9) 8%, rgb(0 0 0 / 0.55) 100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .has-photo .bg-photo { animation: none; transform: scale(1.04); }
+}
+@media print {
+  .has-photo { background: none !important; color: #000; padding: 0; border-radius: 0; }
+  .has-photo .bg-photo, .has-photo::before, .has-photo::after { display: none; }
+  .has-photo h1, .has-photo .lead, .has-photo .kicker { color: #000; text-shadow: none; }
+}

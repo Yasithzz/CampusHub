@@ -1,10 +1,11 @@
 import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api } from "../api";
+import { api, imageUrl } from "../api";
 import { useLoad } from "../useLoad";
 import { isPhotoClub, namesList } from "../utils";
 import Avatar from "../components/Avatar";
 import Notice from "../components/Notice";
+import PhotoBanner from "../components/PhotoBanner";
 import ClubForm from "./manage/ClubForm";
 import ManageEvents from "./manage/ManageEvents";
 import GalleryManager from "./manage/GalleryManager";
@@ -82,8 +83,8 @@ export default function Manage() {
 
   return (
     <>
-      <header className="page-head page-head-row">
-        <div>
+      <PhotoBanner image={imageUrl(club?.coverImageId) ?? "/images/banner-clubs.webp"} focus={club?.coverImageId ? undefined : "center 62%"} row>
+        <div className="page-banner-inner">
           <h1>{isSuper ? "Manage clubs" : clubs?.length === 1 ? "Manage your club" : "Manage your clubs"}</h1>
           <p className="lead">
             {isSuper
@@ -98,7 +99,7 @@ export default function Manage() {
             + New club
           </button>
         )}
-      </header>
+      </PhotoBanner>
 
       <Notice>{clubsError}</Notice>
       <Notice type={notice.type}>{notice.text}</Notice>

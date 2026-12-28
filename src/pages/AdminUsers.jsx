@@ -6,6 +6,7 @@ import { useLoad } from "../useLoad";
 import { namesList, roleLabel } from "../utils";
 import Avatar from "../components/Avatar";
 import Notice from "../components/Notice";
+import PhotoBanner from "../components/PhotoBanner";
 
 const ROLES = ["STUDENT", "CLUB_ADMIN", "SUPER_ADMIN"];
 
@@ -94,13 +95,13 @@ export default function AdminUsers() {
 
   return (
     <>
-      <header className="page-head">
+      <PhotoBanner image="/images/hero-campus.webp">
         <h1>Users</h1>
         <p className="lead">
           Find people by name, email or student ID. To make a student a club admin, choose Club admin and pick the
           clubs they will run.
         </p>
-      </header>
+      </PhotoBanner>
       <Notice>{error}</Notice>
       <Notice type="success">{notice}</Notice>
 
