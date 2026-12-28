@@ -410,7 +410,8 @@ export default function Home() {
       <Notice>{error}</Notice>
 
       {data?.spotlight.length > 0 && (
-        <section className="band band-light" aria-labelledby="spotlight">
+        <section className="band band-photo has-photo" aria-labelledby="spotlight">
+          <img className="bg-photo" src="/images/nature-falls.webp" alt="" loading="lazy" />
           <div className="band-inner">
             <Reveal className="section-head">
             <div>
@@ -452,7 +453,8 @@ export default function Home() {
         </section>
       )}
 
-      <section className="band band-tint" aria-labelledby="coming-up">
+      <section className="band band-tint band-nature" aria-labelledby="coming-up">
+        <img className="band-wash" src="/images/nature-valley.webp" alt="" loading="lazy" />
         <div className="band-inner">
         <Reveal className="section-head">
           <div>
@@ -503,8 +505,8 @@ export default function Home() {
       </section>
 
       {!user && (
-        <section className="band band-dark" aria-labelledby="why">
-          <span className="band-glow" aria-hidden="true" />
+        <section className="band band-dark band-photo has-photo" aria-labelledby="why">
+          <img className="bg-photo" src="/images/nature-river.webp" alt="" loading="lazy" />
           <div className="band-inner">
           <Reveal className="section-head">
             <div>
@@ -553,7 +555,7 @@ export default function Home() {
       )}
 
       {data?.topClubs.length > 0 && (
-        <section className="band band-light" aria-labelledby="clubs-preview">
+        <section className="band band-light band-meadow" aria-labelledby="clubs-preview">
           <div className="band-inner">
           <Reveal className="section-head">
             <div>
