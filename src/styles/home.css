@@ -136,8 +136,8 @@
   display: grid; grid-template-rows: auto 1fr; overflow: hidden; background: var(--cream); color: var(--dusk);
   text-decoration: none; border: 1px solid var(--line); border-radius: var(--radius-base);
 }
-.hm-club-cover { aspect-ratio: 16 / 7; overflow: hidden; background: var(--dusk); }
-.hm-club-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hm-club-cover { overflow: hidden; background: var(--dusk); }
+.hm-club-cover img { width: 100%; height: auto; display: block; } /* club covers are designed banners: show all of it */
 .hm-club-body { position: relative; display: grid; gap: var(--space-1); align-content: start; padding: var(--space-5) var(--space-4) var(--space-4); }
 .hm-club-logo {
   position: absolute; top: calc(-1 * var(--space-4)); left: var(--space-4);

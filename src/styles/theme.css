@@ -280,3 +280,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--dusk); box-shado
   .wordmark { font-size: 1.1rem; }
   .nav-login { min-height: 36px; }
 }
+
+/* Club covers are often designed banners with text on them, so they are shown whole, never cropped. */
+.club-cover:has(img) { height: auto; display: block; }
+.club-cover img { height: auto; object-fit: initial; display: block; }
+.club:hover .club-cover img { transform: none; }
+/* My space: the club logo keeps its square size instead of stretching across the row. */
+.club-mini > .club-avatar { flex: none; display: grid; width: 46px; height: 46px; }
