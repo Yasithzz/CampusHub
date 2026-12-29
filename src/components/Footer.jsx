@@ -36,10 +36,14 @@ export default function Footer() {
             </>
           )}
         </nav>
+        <div className="footer-col">
+          <h2>For clubs</h2>
+          <p>Post events, sell tickets through PayHere and scan QR passes at the door.</p>
+        </div>
       </div>
       <div className="footer-copy">
         <span>© {new Date().getFullYear()} CampusHub</span>
-        <span>Built for campus life ✦</span>
+        <span>Made by students, for clubs and events on campus</span>
       </div>
     </footer>
   );

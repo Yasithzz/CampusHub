@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { imageUrl } from "../api";
 import { eventStatus, formatShort, isLive, isOnNow, isPast } from "../utils";
+import Icon from "./Icon";
 
 export default function EventRow({ event, children }) {
   const date = new Date(event.eventDate);
@@ -28,7 +29,7 @@ export default function EventRow({ event, children }) {
           <h3>
             <Link to={link}>{event.title}</Link>
           </h3>
-          {event.featured && !past && !live && <span className="badge badge-featured">★ Featured</span>}
+          {event.featured && !past && !live && <span className="badge badge-featured"><Icon name="star" size={13} /> Featured</span>}
           {status && <span className={`badge badge-${status.tone}`}>{status.label}</span>}
           {event.postponedFrom && !event.cancelled && !past && !live && (
             <span className="badge badge-postponed" title={`First planned for ${formatShort(event.postponedFrom)}`}>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
+import Icon from "./Icon";
 
 /**
  * Ask to join a club, take the request back while it waits, or leave.
@@ -41,7 +42,7 @@ export default function JoinButton({ club, onChanged, onError, small = false }) 
     return (
       <span className="join-pending">
         <span className="badge badge-pending" title="A club admin will approve or decline your request">
-          ⏳ Request sent
+          <Icon name="hourglass" size={14} /> Request sent
         </span>
         <button
           type="button"

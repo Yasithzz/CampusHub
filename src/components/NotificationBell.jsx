@@ -2,32 +2,34 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import Icon from "./Icon";
 
 const CHECK_EVERY_MS = 60 * 1000;
 
+// Lucide icon names for each kind of notification.
 const ICONS = {
-  new_event: "✦",
-  registration_extended: "⏳",
-  event_changed: "↻",
-  event_cancelled: "✕",
-  event_postponed: "⇢",
-  registered: "✓",
-  reminder: "⏰",
-  event_live: "◉",
-  live_request: "◉",
-  event_full: "●",
-  club_created: "+",
-  club_admin: "★",
-  club_closed: "✕",
-  member_removed: "−",
-  join_request: "?",
-  new_album: "▣",
-  ticket_purchased: "🎟",
-  scanner_added: "⌗",
-  join_approved: "✓",
-  join_declined: "✕",
-  role_changed: "★",
-  security: "!",
+  new_event: "calendar",
+  registration_extended: "hourglass",
+  event_changed: "refresh",
+  event_cancelled: "calendar-x",
+  event_postponed: "calendar-clock",
+  registered: "check",
+  reminder: "alarm",
+  event_live: "radio",
+  live_request: "radio",
+  event_full: "users",
+  club_created: "plus",
+  club_admin: "star",
+  club_closed: "x",
+  member_removed: "minus",
+  join_request: "user-plus",
+  new_album: "images",
+  ticket_purchased: "ticket",
+  scanner_added: "scan",
+  join_approved: "check",
+  join_declined: "x",
+  role_changed: "star",
+  security: "shield",
 };
 
 /** "just now", "5 min ago", "3 h ago", or a date. */
@@ -157,7 +159,7 @@ export default function NotificationBell() {
           <div className="toast" role="status">
             <button type="button" className="toast-main" onClick={() => openNotification(toast)}>
               <span className={`note-icon note-${toast.type}`} aria-hidden="true">
-                {ICONS[toast.type] ?? "•"}
+                <Icon name={ICONS[toast.type] ?? "bell"} size={16} />
               </span>
               <span className="note-text">
                 <span className="note-title">{toast.title}</span>
@@ -193,7 +195,7 @@ export default function NotificationBell() {
                   <li key={n.id}>
                     <button type="button" className={n.read ? "note" : "note unread"} onClick={() => openNotification(n)}>
                       <span className={`note-icon note-${n.type}`} aria-hidden="true">
-                        {ICONS[n.type] ?? "•"}
+                        <Icon name={ICONS[n.type] ?? "bell"} size={16} />
                       </span>
                       <span className="note-text">
                         <span className="note-title">{n.title}</span>

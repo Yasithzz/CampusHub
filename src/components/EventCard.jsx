@@ -27,7 +27,7 @@ export default function EventCard({ event, registered = false, children }) {
           <span className="ecard-month">{date.toLocaleString([], { month: "short" })}</span>
         </span>
         <span className="ecard-tags">
-          {event.featured && !past && !live && !event.cancelled && <span className="tag tag-featured">★ Featured</span>}
+          {event.featured && !past && !live && !event.cancelled && <span className="tag tag-featured"><Icon name="star" size={13} /> Featured</span>}
           {registered && (
             <span className="tag tag-going">
               <Icon name="check" size={13} /> Going

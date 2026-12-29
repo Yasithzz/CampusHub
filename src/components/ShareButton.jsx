@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Icon from "./Icon";
 
 /** Copies text, falling back to a hidden text box where the Clipboard API is not allowed. */
 async function copyText(text) {
@@ -57,7 +58,8 @@ export default function ShareButton({ title, text, path }) {
   return (
     <div className="share">
       <button type="button" className={copied ? "btn btn-primary btn-small" : "btn btn-ghost btn-small"} onClick={copy}>
-        {copied ? "✓ Link copied" : "Copy link"}
+        <Icon name={copied ? "check" : "link"} size={16} />
+        {copied ? "Link copied" : "Copy link"}
       </button>
       <a
         className="btn btn-ghost btn-small"
