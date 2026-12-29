@@ -2363,78 +2363,29 @@ input, select, textarea { font-size: 0.95rem; padding: 0.58rem 0.75rem; }
   .has-photo h1, .has-photo .lead, .has-photo .kicker { color: #000; text-shadow: none; }
 }
 
-/* ---------- home bands: nature, cinematic ---------- */
-/* Dark bands: a full photo, faded to black at the top and bottom like a film still */
-.band-photo { background: #10223f; color: #fff; }
-.band-photo::before {
-  background:
-    linear-gradient(180deg, rgb(10 24 48 / 0.55) 0%, rgb(10 24 48 / 0.1) 30%, rgb(10 24 48 / 0.12) 65%, rgb(10 24 48 / 0.6) 100%),
-    radial-gradient(ellipse 110% 90% at 50% 50%, transparent 50%, rgb(10 24 48 / 0.35) 100%);
-  mask-image: none;
-}
-.band-photo .bg-photo { animation-duration: 40s; }
-.band-photo .display-title { color: #fff; text-shadow: 0 2px 24px rgb(10 24 48 / 0.65); }
-.has-photo .lead, .has-photo .hero-lead, .band-photo .section-note { text-shadow: 0 1px 14px rgb(10 24 48 / 0.55); }
-.band-photo .kicker { color: var(--accent); }
-.band-photo .section-note { color: rgb(255 255 255 / 0.72); }
-.band-photo .pill-link { background: rgb(255 255 255 / 0.1); color: #fff; border-color: rgb(255 255 255 / 0.28); backdrop-filter: blur(8px); }
-.band-photo .pill-link:hover { border-color: #fff; }
-.spot-shade { background: linear-gradient(180deg, transparent 30%, rgb(10 24 48 / 0.88)); }
-.band-photo .spot-big { box-shadow: 0 30px 60px -28px rgb(10 24 48 / 0.8); outline: 1px solid rgb(255 255 255 / 0.12); outline-offset: -1px; }
-
-/* Why CampusHub: frosted glass tiles over the river */
-.band-dark.band-photo .bento-tile { background: rgb(255 255 255 / 0.07); border-color: rgb(255 255 255 / 0.14); backdrop-filter: blur(12px) saturate(1.2); }
-.band-dark.band-photo .bento-tile:hover { background: rgb(255 255 255 / 0.12); }
-.band-dark.band-photo .bento-big {
-  background: linear-gradient(155deg, rgb(169 212 245 / 0.22) 0%, rgb(34 120 90 / 0.28) 55%, rgb(10 24 48 / 0.25) 100%);
-  border-color: rgb(169 212 245 / 0.3);
-}
-.band-dark.band-photo .bento > :last-child { background: linear-gradient(135deg, rgb(169 212 245 / 0.16), rgb(56 189 168 / 0.14)); }
-
-/* The campus wall (sunrise) and top clubs (sunset): white cards over a full photo */
-.band-tall .bg-photo { object-position: center 35%; }
-.band-photo .segmented { background: rgb(255 255 255 / 0.14); border-color: rgb(255 255 255 / 0.25); backdrop-filter: blur(10px); }
-.band-photo .segmented button { color: #fff; }
-.band-photo .segmented button[aria-pressed="true"] { background: #fff; color: #111; }
-.band-photo .empty { background: rgb(255 255 255 / 0.12); border-color: rgb(255 255 255 / 0.3); color: #fff; backdrop-filter: blur(10px); }
-.band-photo .ecard, .band-photo .album-card, .band-photo .club { color: var(--ink); box-shadow: 0 24px 50px -24px rgb(10 24 48 / 0.65); }
-.band-photo + .band-photo { border-top: 0; }
-
-/* Footer: northern lights over the trees */
-.footer { background: #0d1d36; }
-.footer-photo {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 70%;
-  opacity: 0.9; pointer-events: none;
-  mask-image: linear-gradient(180deg, rgb(10 24 48 / 0.35) 0%, #000 40%);
-}
-.footer::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, rgb(13 29 54 / 0.65) 0%, rgb(13 29 54 / 0.15) 60%, rgb(13 29 54 / 0.45) 100%);
-}
-.footer-inner, .footer-copy { z-index: 1; }
-
-@media (max-width: 760px) {
-  .band-photo::before {
-    background: linear-gradient(180deg, rgb(10 24 48 / 0.6) 0%, rgb(10 24 48 / 0.2) 35%, rgb(10 24 48 / 0.25) 70%, rgb(10 24 48 / 0.65) 100%);
-  }
-}
-@media print {
-  .footer-photo { display: none; }
-}
-.band-dark.band-photo .bento-art span:nth-child(3) { background: radial-gradient(circle, #a9d4f5, #5f86c6); opacity: 0.55; }
-
 /* ---------- calm palette touches ---------- */
-.footer-photo { filter: hue-rotate(70deg) saturate(0.75); }
 .home-hero .word-cycle-word {
-  background-image: linear-gradient(90deg, #f1f8ff, #cfe7fb 45%, #e4e0ff);
+  background: none; color: #cfe3f7;
   animation-name: word-in-soft;
   text-shadow: none;
 }
 @keyframes word-in-soft { from { transform: translateY(80%); opacity: 0; } to { transform: none; opacity: 1; } }
 .last-chance {
-  background:
-    radial-gradient(520px 260px at 0% 0%, rgb(169 212 245 / 0.35), transparent 70%),
-    radial-gradient(520px 260px at 100% 100%, rgb(143 134 201 / 0.16), transparent 70%),
-    linear-gradient(180deg, #eef4fb, #f7f9fc);
+  background: #f7f9fc;
   border-bottom-color: var(--line);
 }
+
+/* ---------- quiet, simple look ---------- */
+/* Fewer effects: still photos, no grain, flat soft colours under the hero. */
+.has-photo .bg-photo { animation: none; transform: none; }
+.has-photo::after, .home-hero.has-photo::after { display: none; }
+.band-light::before, .band-dark::before { display: none; }
+.band-light { background: #ffffff; }
+.band-tint { background: #eef3f9; border-block: 0; }
+.band-dark { background: #1a2f52; }
+.band-dark .bento-tile, .band-dark .bento > :last-child { background: rgb(255 255 255 / 0.05); border-color: rgb(255 255 255 / 0.1); backdrop-filter: none; }
+.band-dark .bento-tile:hover { background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.2); }
+.band-dark .bento-big { background: #24406c; border-color: transparent; }
+.bento-art { display: none; }
+.footer { background: #16294a; }
+.footer-glow { display: none; }

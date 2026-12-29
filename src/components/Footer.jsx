@@ -6,7 +6,6 @@ export default function Footer() {
   const { user } = useAuth();
   return (
     <footer className="footer">
-      <img className="footer-photo" src="/images/nature-aurora.webp" alt="" loading="lazy" />
       <div className="footer-inner">
         <div className="footer-brand">
           <Link to="/" className="wordmark wordmark-light">
