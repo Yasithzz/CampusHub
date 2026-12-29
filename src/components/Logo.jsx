@@ -10,9 +10,9 @@ export default function Logo({ className = "logo-mark" }) {
     <svg className={className} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={`${id}-bg`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#3d6fb6" />
-          <stop offset="0.55" stopColor="#5f86c6" />
-          <stop offset="1" stopColor="#8f86c9" />
+          <stop offset="0" stopColor="#2D2A4A" />
+          <stop offset="0.55" stopColor="#E07A5F" />
+          <stop offset="1" stopColor="#E07A5F" />
         </linearGradient>
       </defs>
       <rect width="64" height="64" rx="19" fill={`url(#${id}-bg)`} />
@@ -24,7 +24,7 @@ export default function Logo({ className = "logo-mark" }) {
         strokeWidth="6.5"
         strokeLinecap="round"
       />
-      <circle className="logo-hub" cx="32" cy="32" r="5" fill="#a9d4f5" />
+      <circle className="logo-hub" cx="32" cy="32" r="5" fill="#F2CC8F" />
       <circle className="logo-node" cx="49" cy="32" r="3.6" fill="#fff" />
     </svg>
   );

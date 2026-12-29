@@ -99,17 +99,17 @@ export default function Navbar() {
                 <span className="who-name">{user.name}</span>
                 <span className="sr-only">, account settings</span>
               </Link>
-              <button type="button" className="btn btn-ghost btn-small" onClick={handleLogout}>
+              <button type="button" className="nav-text-btn" onClick={handleLogout}>
                 Log out
               </button>
             </>
           ) : (
             <>
-              <Link to="/login" className="btn btn-ghost btn-small">
-                Log in
-              </Link>
-              <Link to="/register" className="btn btn-primary btn-small">
+              <Link to="/register" className="nav-text-btn">
                 Sign up
+              </Link>
+              <Link to="/login" className="btn btn-primary nav-login">
+                Log in
               </Link>
             </>
           )}
