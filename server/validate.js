@@ -158,6 +158,8 @@ export const clubUpdateSchema = clubSchema.extend({
   coverImageId: objectId.optional(),
   // Left out: keep the club's type.
   kind: z.enum(["events", "photos"], { message: "Choose what the club does" }).optional(),
+  // Left out: keep the setting.
+  albumComments: z.boolean().optional(),
 });
 
 const albumPhotoSchema = z.object({
@@ -183,6 +185,14 @@ export const albumUpdateSchema = z.object({
 
 export const albumPhotosSchema = z.object({
   photos: z.array(albumPhotoSchema).min(1, "Add at least one photo").max(50, "Add at most 50 photos at a time"),
+});
+
+export const albumCommentSchema = z.object({
+  text: z
+    .string({ message: "Write a comment" })
+    .trim()
+    .min(1, "Write a comment")
+    .max(500, "Keep comments under 500 characters"),
 });
 
 export const galleryItemSchema = z.object({

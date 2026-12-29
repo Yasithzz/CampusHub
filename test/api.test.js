@@ -27,6 +27,9 @@ const { default: Registration } = await import("../server/models/Registration.js
 const { default: Order } = await import("../server/models/Order.js");
 const { default: Ticket } = await import("../server/models/Ticket.js");
 const { default: PasswordReset } = await import("../server/models/PasswordReset.js");
+const { default: Album } = await import("../server/models/Album.js");
+const { default: AlbumLike } = await import("../server/models/AlbumLike.js");
+const { default: AlbumComment } = await import("../server/models/AlbumComment.js");
 const { outbox } = await import("../server/mail.js");
 
 let server;
@@ -1267,6 +1270,66 @@ describe("CampusHub API", () => {
     assert.equal(removed.data.coverImageId, photos[0].imageId, "the cover falls back to the first photo");
     assert.equal((await fetch(`${base}/api/images/${third.imageId}`)).status, 404);
 
+    // Likes: one each, and only for people who are logged in.
+    assert.equal((await call("PUT", `/api/albums/${album.id}/like`)).status, 401);
+    assert.deepEqual((await call("PUT", `/api/albums/${album.id}/like`, { token: ctx.kasun.token })).data, { liked: true, likeCount: 1 });
+    assert.equal((await call("PUT", `/api/albums/${album.id}/like`, { token: ctx.kasun.token })).data.likeCount, 1, "liking twice counts once");
+    assert.equal((await call("PUT", `/api/albums/${album.id}/like`, { token: ctx.admin1 })).data.likeCount, 2);
+    assert.equal((await call("GET", `/api/albums/${album.id}`, { token: ctx.kasun.token })).data.liked, true);
+    assert.equal((await call("GET", `/api/albums/${album.id}`)).data.liked, false);
+    assert.equal((await call("GET", `/api/albums?clubId=${club.id}`)).data[0].likeCount, 2);
+    assert.deepEqual((await call("DELETE", `/api/albums/${album.id}/like`, { token: ctx.admin1 })).data, { liked: false, likeCount: 1 });
+    assert.equal((await call("DELETE", `/api/albums/${album.id}/like`, { token: ctx.admin1 })).data.likeCount, 1, "un-liking twice changes nothing");
+
+    // Comments: anyone logged in; the club's admins hear about them.
+    const commentsUrl = `/api/albums/${album.id}/comments`;
+    assert.equal((await call("POST", commentsUrl, { body: { text: "Nice" } })).status, 401);
+    assert.equal((await call("POST", commentsUrl, { token: ctx.kasun.token, body: { text: "   " } })).status, 400);
+    assert.equal((await call("POST", commentsUrl, { token: ctx.kasun.token, body: { text: "x".repeat(501) } })).status, 400);
+    const kasunSays = await call("POST", commentsUrl, { token: ctx.kasun.token, body: { text: "Great shots from the night!" } });
+    assert.equal(kasunSays.status, 201);
+    assert.equal(kasunSays.data.text, "Great shots from the night!");
+    assert.equal(kasunSays.data.canDelete, true);
+    const adminTold = (await call("GET", "/api/me/notifications", { token: ctx.nimal.token })).data.list[0];
+    assert.equal(adminTold.type, "album_comment");
+    assert.equal(adminTold.link, `/albums/${album.id}`);
+    const otherSays = (await call("POST", commentsUrl, { token: ctx.admin1, body: { text: "Lovely light" } })).data;
+    const asKasun = (await call("GET", commentsUrl, { token: ctx.kasun.token })).data;
+    assert.deepEqual(asKasun.map((c) => c.text), ["Great shots from the night!", "Lovely light"], "oldest first");
+    assert.deepEqual(asKasun.map((c) => c.canDelete), [true, false], "only your own");
+    assert.deepEqual((await call("GET", commentsUrl, { token: ctx.nimal.token })).data.map((c) => c.canDelete), [true, true], "club admins delete any");
+    assert.equal((await call("GET", `/api/albums/${album.id}`)).data.commentCount, 2);
+
+    // Only the author, the club's admins and super admins delete a comment.
+    assert.equal((await call("DELETE", `${commentsUrl}/${otherSays.id}`, { token: ctx.kasun.token })).status, 403);
+    assert.equal((await call("DELETE", `${commentsUrl}/${otherSays.id}`, { token: ctx.nimal.token })).status, 204);
+    assert.equal((await call("DELETE", `${commentsUrl}/${kasunSays.data.id}`, { token: ctx.kasun.token })).status, 204);
+    assert.equal((await call("DELETE", `${commentsUrl}/${kasunSays.data.id}`, { token: ctx.kasun.token })).status, 404);
+    assert.equal((await call("GET", `/api/albums/${album.id}`)).data.commentCount, 0);
+
+    // Too many comments in a minute are refused.
+    for (let i = 0; i < 5; i += 1) {
+      assert.equal((await call("POST", commentsUrl, { token: ctx.kasun.token, body: { text: `Comment ${i}` } })).status, 201);
+    }
+    assert.equal((await call("POST", commentsUrl, { token: ctx.kasun.token, body: { text: "One more" } })).status, 429);
+    await AlbumComment.deleteMany({ album: album.id });
+    await Album.updateOne({ _id: album.id }, { $set: { commentCount: 0 } });
+
+    // The club can turn comments off; likes stay.
+    const quiet = await call("PUT", `/api/clubs/${club.id}`, {
+      token: ctx.nimal.token,
+      body: { ...ctx.clubBody, coverImageId: undefined, name: "Lens Club", albumComments: false },
+    });
+    assert.equal(quiet.data.albumComments, false);
+    assert.equal((await call("GET", `/api/albums/${album.id}`)).data.commentsOn, false);
+    assert.equal((await call("POST", commentsUrl, { token: ctx.admin1, body: { text: "Hello" } })).status, 403);
+    assert.equal((await call("PUT", `/api/albums/${album.id}/like`, { token: ctx.admin1 })).status, 200);
+    await call("PUT", `/api/clubs/${club.id}`, {
+      token: ctx.nimal.token,
+      body: { ...ctx.clubBody, coverImageId: undefined, name: "Lens Club", albumComments: true },
+    });
+    assert.equal((await call("POST", commentsUrl, { token: ctx.admin1, body: { text: "Back on" } })).status, 201);
+
     // Album link previews.
     const preview = await (await fetch(`${base}/api?share=albums&id=${album.id}`)).text();
     assert.match(preview, /og:title" content="Album Night"/);
@@ -1289,9 +1352,11 @@ describe("CampusHub API", () => {
     assert.equal(back.status, 400);
     assert.match(back.data.message, /upcoming events/);
 
-    // Closing the club removes its albums and their photos.
+    // Closing the club removes its albums and their photos, likes and comments.
     assert.equal((await call("DELETE", `/api/clubs/${club.id}`, { token: ctx.root })).status, 204);
     assert.equal((await call("GET", `/api/albums/${album.id}`)).status, 404);
+    assert.equal(await AlbumLike.countDocuments({ album: album.id }), 0);
+    assert.equal(await AlbumComment.countDocuments({ album: album.id }), 0);
     assert.equal((await fetch(`${base}/api/images/${photos[0].imageId}`)).status, 404);
   });
 

@@ -13,6 +13,7 @@ export default function ClubForm({ initial, submitLabel, onSubmit, onCancel }) {
     coverImageId: initial?.coverImageId ?? "",
     logoImageId: initial?.logoImageId ?? "",
     kind: initial?.kind ?? "events",
+    albumComments: initial?.albumComments ?? true,
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -101,6 +102,19 @@ export default function ClubForm({ initial, submitLabel, onSubmit, onCancel }) {
           hint="The club's profile picture, shown next to its name. Without one, the club's initials are used."
         />
       </div>
+      {initial && values.kind === "photos" && (
+        <label className="form-full check-field">
+          <input
+            type="checkbox"
+            checked={values.albumComments}
+            onChange={(e) => setValues((v) => ({ ...v, albumComments: e.target.checked }))}
+          />
+          <span>
+            <strong>Let people comment on our albums</strong>
+            <small>Likes stay on either way. Club admins can delete any comment.</small>
+          </span>
+        </label>
+      )}
       <div className="form-full">
         <Notice>{error}</Notice>
         <div className="form-actions">

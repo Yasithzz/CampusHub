@@ -38,6 +38,7 @@ export const clubDto = (club, currentUser) => ({
   name: club.name,
   description: club.description || "",
   kind: club.kind === "photos" ? "photos" : "events",
+  albumComments: club.albumComments !== false,
   contactEmail: club.contactEmail || "",
   coverImageId: idOrNull(club.coverImage),
   logoImageId: idOrNull(club.logo),
@@ -145,9 +146,24 @@ export const albumSummaryDto = (album) => {
     // The cover and the next few photos, for the collage on album cards.
     previewImageIds: (cover ? [cover, ...photos.filter((p) => p !== cover)] : []).slice(0, 4).map((p) => String(p.image)),
     photoCount: photos.length,
+    likeCount: album.likeCount ?? 0,
+    commentCount: album.commentCount ?? 0,
+    // Whether the club takes comments on its albums.
+    commentsOn: club ? club.albumComments !== false : true,
     createdAt: iso(album.createdAt ?? Date.now()),
   };
 };
+
+/** A comment, with who wrote it and whether the current user may delete it. */
+export const albumCommentDto = (comment, canDelete) => ({
+  id: String(comment._id),
+  text: comment.text,
+  author: comment.user?.name
+    ? { id: String(comment.user._id), name: comment.user.name, avatarId: idOrNull(comment.user.avatar) }
+    : { id: null, name: "Former member", avatarId: null },
+  canDelete: Boolean(canDelete),
+  createdAt: iso(comment.createdAt),
+});
 
 /** An album with all its photos, newest last (in the order they were added). */
 export const albumDto = (album) => ({

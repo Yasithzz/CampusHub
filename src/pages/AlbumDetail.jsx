@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../auth-context";
 import { useLoad } from "../useLoad";
 import { formatDate, photoCount } from "../utils";
+import AlbumReactions from "../components/AlbumReactions";
 import Avatar from "../components/Avatar";
 import Gallery from "../components/Gallery";
 import Icon from "../components/Icon";
@@ -76,6 +77,8 @@ export default function AlbumDetail() {
       </header>
 
       <Gallery photos={album.photos} showEvent={false} />
+
+      <AlbumReactions album={album} />
     </>
   );
 }

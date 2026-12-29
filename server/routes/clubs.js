@@ -1,5 +1,7 @@
 import { Router } from "express";
 import Album from "../models/Album.js";
+import AlbumComment from "../models/AlbumComment.js";
+import AlbumLike from "../models/AlbumLike.js";
 import Club from "../models/Club.js";
 import Order from "../models/Order.js";
 import Ticket from "../models/Ticket.js";
@@ -175,7 +177,10 @@ router.put(
   asyncHandler(async (req, res) => {
     const club = await findClubOr404(req.params.id);
     assertCanManage(req.user, club);
-    const { name, description, contactEmail, coverImageId, logoImageId, kind } = parse(clubUpdateSchema, req.body);
+    const { name, description, contactEmail, coverImageId, logoImageId, kind, albumComments } = parse(
+      clubUpdateSchema,
+      req.body
+    );
     const nameLower = name.toLowerCase();
     await assertNameFree(nameLower, club._id);
     if (kind === "photos" && club.kind !== "photos") {
@@ -187,7 +192,14 @@ router.put(
 
     const oldCover = club.coverImage;
     const oldLogo = club.logo;
-    const changes = { name, nameLower, description, contactEmail, ...(kind ? { kind } : {}) };
+    const changes = {
+      name,
+      nameLower,
+      description,
+      contactEmail,
+      ...(kind ? { kind } : {}),
+      ...(albumComments !== undefined ? { albumComments } : {}),
+    };
     const update = { $set: changes };
     if (coverImageId && String(coverImageId) !== String(oldCover)) {
       await assertImage(coverImageId);
@@ -312,11 +324,14 @@ router.delete(
     const eventIds = events.map((e) => e._id);
     const people = [...club.admins, ...club.members];
     const albums = await Album.find({ club: club._id }, { "photos.image": 1 }).lean();
+    const albumIds = albums.map((a) => a._id);
 
     await Registration.deleteMany({ event: { $in: eventIds } });
     await Ticket.deleteMany({ event: { $in: eventIds } });
     await Order.deleteMany({ event: { $in: eventIds } });
     await Event.deleteMany({ club: club._id });
+    await AlbumLike.deleteMany({ album: { $in: albumIds } });
+    await AlbumComment.deleteMany({ album: { $in: albumIds } });
     await Album.deleteMany({ club: club._id });
     // Other clubs' albums that mentioned these events keep their photos.
     if (eventIds.length) await Album.updateMany({ event: { $in: eventIds } }, { $unset: { event: "" } });

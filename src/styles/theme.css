@@ -287,3 +287,39 @@ input:focus, select:focus, textarea:focus { border-color: var(--dusk); box-shado
 .club:hover .club-cover img { transform: none; }
 /* My space: the club logo keeps its square size instead of stretching across the row. */
 .club-mini > .club-avatar { flex: none; display: grid; width: 46px; height: 46px; }
+
+/* ---------- album likes and comments ---------- */
+.reactions { max-width: 760px; margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.reactions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.like-btn {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-base); background: var(--white);
+  color: var(--dusk); font: 600 0.95rem/1 var(--font-sans); text-decoration: none; cursor: pointer;
+  transition: background-color var(--duration) var(--easing), border-color var(--duration) var(--easing), color var(--duration) var(--easing);
+}
+.like-btn:hover { border-color: var(--coral); }
+.like-btn.liked { background: var(--coral); border-color: var(--coral); color: var(--dusk); }
+.like-btn.liked .icon { fill: currentColor; }
+.reactions-count { color: var(--text-muted); font-size: 0.925rem; }
+.reactions-title { margin: var(--space-4) 0 var(--space-3); font-size: 1.4rem; }
+.comment-list { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: var(--space-3); }
+.comment { display: grid; grid-template-columns: auto minmax(0, 1fr) 32px; gap: var(--space-3); align-items: start; }
+.comment-avatar { width: 36px; height: 36px; font-size: 0.8rem; }
+.comment-body { padding: var(--space-2) var(--space-3); background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-base); }
+.comment-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; margin: 0; font-size: 0.9rem; }
+.comment-head time { color: var(--text-muted); font-size: 0.8rem; }
+.comment-text { margin: var(--space-1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-delete {
+  display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius-base);
+  background: transparent; color: var(--text-muted); cursor: pointer;
+}
+.comment-delete:hover { background: var(--danger-bg); color: var(--danger); }
+.comment-form { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.comment-input textarea { width: 100%; padding: var(--space-2) var(--space-3); resize: vertical; }
+.comment-actions { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+.album-stats { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.album-stats > span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.check-field { display: flex; gap: var(--space-3); align-items: flex-start; cursor: pointer; }
+.check-field input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--dusk); }
+.check-field strong { display: block; }
+.check-field small { color: var(--text-muted); }

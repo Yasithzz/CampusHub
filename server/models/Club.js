@@ -20,6 +20,8 @@ const clubSchema = new mongoose.Schema(
     // (photography and media) share photo albums instead, like a page.
     kind: { type: String, enum: ["events", "photos"], default: "events" },
     contactEmail: { type: String, default: "", maxlength: 200 },
+    // Whether people can comment on the club's albums. Likes are always on.
+    albumComments: { type: Boolean, default: true },
     coverImage: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },
     // Square club picture shown next to the name. Optional.
     logo: { type: mongoose.Schema.Types.ObjectId, ref: "Image" },

@@ -22,6 +22,9 @@ const albumSchema = new mongoose.Schema(
     // The photo shown on the album card; the first photo when not chosen.
     cover: { type: mongoose.Schema.Types.ObjectId },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    // Kept in step with the AlbumLike and AlbumComment collections.
+    likeCount: { type: Number, default: 0, min: 0 },
+    commentCount: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true }
 );

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { timeAgo } from "../utils";
 import Icon from "./Icon";
 
 const CHECK_EVERY_MS = 60 * 1000;
@@ -24,6 +25,7 @@ const ICONS = {
   member_removed: "minus",
   join_request: "user-plus",
   new_album: "images",
+  album_comment: "comment",
   ticket_purchased: "ticket",
   scanner_added: "scan",
   join_approved: "check",
@@ -31,18 +33,6 @@ const ICONS = {
   role_changed: "star",
   security: "shield",
 };
-
-/** "just now", "5 min ago", "3 h ago", or a date. */
-function timeAgo(iso) {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.round(hours / 24);
-  if (days < 7) return `${days} d ago`;
-  return new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
-}
 
 function BellIcon() {
   return (

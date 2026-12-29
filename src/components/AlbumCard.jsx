@@ -40,8 +40,18 @@ export default function AlbumCard({ album, showClub = false }) {
         )}
         <strong className="album-title">{album.title}</strong>
         {album.event && <span className="album-event">At {album.event.title}</span>}
-        <small className="muted">
+        <small className="muted album-stats">
           {formatDate(album.createdAt)}
+          {album.likeCount > 0 && (
+            <span>
+              <Icon name="heart" size={13} /> {album.likeCount}
+            </span>
+          )}
+          {album.commentCount > 0 && (
+            <span>
+              <Icon name="comment" size={13} /> {album.commentCount}
+            </span>
+          )}
         </small>
       </span>
     </Link>
